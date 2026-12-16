@@ -14,7 +14,13 @@ source=source.replace("&&!location.search.includes('simple')","")
 source=source.replace('1.24*exp(-21.*dist)','0.53*exp(-27.*dist)').replace('1.9*smoothstep(.26,.77,c)','1.56*smoothstep(.26,.77,c)').replace('1.,.438,.195','1.,.426,.149')
 source+=(base/'sync.js').read_text(encoding='utf-8-sig').replace('/*POSES*/',track)
 source+="""
-oceanViewer()
+if(window.births){
+ oceanViewer()
+}else{
+ const hint=document.querySelector('footer')
+ hint.innerHTML='<a style="color:white;pointer-events:auto" href="https://github.com/apekshik/anywater/releases/download/v0.1.0/Matched-Three.zip">Download the replay data</a><span>Extract it beside Matched.html and reload.</span><a style="color:white;pointer-events:auto" href="index.html">Open live ocean</a>'
+ document.getElementById('play').remove()
+}
 }else document.getElementById('info').textContent='WebGL 2 floating point support is required'
 </script></html>"""
-(base.parent/'Matched.html').write_text(source,encoding='utf-8')
+(base.parent/'Matched.html').write_text(source,encoding='utf-8',newline='\n')

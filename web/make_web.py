@@ -15,4 +15,4 @@ vendor=here/'vendor'
 sea=(vendor/'sea.js').read_text().replace("import * as THREE from 'three';","").replace('export function createSea','function createSea')
 fft=(here/'fft.js').read_text(encoding='utf-8-sig').replace('/*SEA_SOURCE*/',sea)
 src=src.replace('/*FFT*/','/*'+(vendor/'ultra-water.txt').read_text()+'*/\n'+fft)
-(here.parent/'index.html').write_text(src,encoding='utf-8')
+(here.parent/'index.html').write_text(src,encoding='utf-8',newline='\n')
