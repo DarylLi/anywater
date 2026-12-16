@@ -4,7 +4,7 @@ A live Three.js ocean and a 20-second wave study in Unreal Engine, Blender and T
 
 [![Unreal Engine and Blender at the same instant](media/wipe.jpg)](media/compare.mp4)
 
-[Current comparison](media/compare.mp4) � [Original v0.1.0 widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Original vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
+[Current comparison](media/compare.mp4) � [Original v0.1.0 widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Original vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
 
 The still and Compare viewer use the new standalone Unreal render. The original v0.1.0 downloads used four EasyWaterscape assets. See [the dependency history](NOTICES.md).
 
@@ -21,7 +21,7 @@ Clone the repository or download its source ZIP and extract it. The live ocean, 
 
 The live ocean runs a four-cascade GPU simulation with a simpler analytic fallback. The matched replay needs floating-point render targets. It reads about 1 GB of recorded wave and spray data locally.
 
-See [the optical and motion references](REFERENCES.md) for the dive and the [Breakwater prototype](interactions/README.md) for wave impacts and boat buoyancy. Breakwater needs the recorded ocean field.
+For the matched underwater shot, see [the Unreal, Blender and Three.js dive](dive/README.md). See [the optical and motion references](REFERENCES.md) for the dive and the [Breakwater prototype](interactions/README.md) for wave impacts and boat buoyancy. Breakwater needs the recorded ocean field.
 
 ## Use the water in a scene
 

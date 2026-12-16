@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),{pathToFileURL}=require('node:url')
 ;(async()=>{
- const all=process.argv.includes('all'),dir=all?'out/dive/':'out/dive-test/'
+ const all=process.argv.includes('all'),dir=all?(process.argv.includes('stack')?'out/submerge/web/':'out/dive/'):'out/dive-test/'
  fs.mkdirSync(dir,{recursive:true})
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-unsafe-swiftshader']})
  try{
