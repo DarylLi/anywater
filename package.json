@@ -1,0 +1,20 @@
+{
+  "name": "anywater",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ocean studies for Three.js, Blender and Unreal Engine",
+  "scripts": {
+    "build": "python web/make_web.py && python web/make_match.py",
+    "test": "node tests/live.cjs && node tests/compare.cjs",
+    "capture:matched": "node web/sync.cjs all",
+    "film:titles": "cd film && node wipe.cjs && node trio.cjs",
+    "film:stack": "cd film && node matched.cjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0",
+    "@resvg/resvg-js": "2.6.2"
+  }
+}

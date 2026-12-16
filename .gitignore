@@ -1,0 +1,14 @@
+/out/
+/dist/
+node_modules/
+__pycache__/
+*.blend[0-9]*
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+/film/reveal/
+/film/trio/
+/film/trio-labels.png
+*.pyc

@@ -1,0 +1,10 @@
+# Raise only the positive crests, preserving mean-plane continuity and the dark troughs.
+mod=o.modifiers.new('Crest lift • paired to bake','NODES')
+t=mod.node_group=b.data.node_groups.new('Squall   /   Nonlinear crest lift','GeometryNodeTree')
+for direction in ['INPUT','OUTPUT']:t.interface.new_socket(name='Geometry',in_out=direction,socket_type='NodeSocketGeometry')
+pos=node('GeometryNodeInputPosition')
+z=math('MINIMUM',1.5,math('MAXIMUM',0,split(pos.outputs[0])[2]))
+offset=node('GeometryNodeSetPosition')
+setin(offset.inputs[0],node('NodeGroupInput').outputs[0])
+setin(offset.inputs['Offset'],xyz(0,0,mul(.225,mul(z,z))))
+setin(node('NodeGroupOutput').inputs[0],offset.outputs[0]);arrange(t)

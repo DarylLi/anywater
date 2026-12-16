@@ -1,0 +1,43 @@
+<!doctype html><html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Any Water · Wipe comparison</title><style>
+*{box-sizing:border-box}body{margin:0;background:#05101b;color:#fdf7ee;font-family:"Segoe UI",sans-serif;min-height:100dvh;display:grid;place-items:center}main{width:min(96vw,118vh,1200px);padding:16px 0}header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:18px}h1{font:normal clamp(21px,3vw,34px) Georgia,serif;letter-spacing:.13em;margin:0}small{letter-spacing:.16em;font-size:11px;color:#b5c9d7}button,select{font:inherit;border:1px solid #66829970;background:#102232;color:inherit;padding:9px 16px;border-radius:25px;cursor:pointer}button:hover,select:hover{border-color:#ffe1bb}figure{margin:0;position:relative;cursor:ew-resize;touch-action:none}canvas{width:100%;aspect-ratio:1080/640;display:block;background:#071827}#bar{position:absolute;top:0;bottom:0;left:50%;width:2px;background:white;box-shadow:0 0 9px #000;transform:translateX(-50%)}#bar:after{content:'‹  ›';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;color:white;height:36px;width:36px;font-size:19px;border-radius:50%;border:1.5px solid white;background:#061929ae}footer{padding-top:15px}input{min-width:0;flex:1;accent-color:#f9cc93}output{font-size:13px;font-variant-numeric:tabular-nums}p{color:#97afc3;font-size:13px;margin:12px 0 0;text-align:center}#toggle{width:82px}nav{font-size:14px}@media(max-width:720px){header{align-items:flex-start;flex-direction:column}nav{width:100%;font-size:12px}select{padding:8px}small{font-size:10px}p{font-size:12px}main{width:94vw}}
+</style></head><body>
+<main><header><h1>ANY WATER</h1><nav><select id="left" aria-label="Left renderer"><option>Unreal Engine</option><option selected>Blender</option><option>Three.js</option></select><small>WIPE</small><select id="right" aria-label="Right renderer"><option>Unreal Engine</option><option>Blender</option><option selected>Three.js</option></select></nav></header>
+<video hidden playsinline preload="auto" src="media/compare.mp4"></video>
+<figure aria-label="Drag the divider across the ocean"><canvas width="1080" height="640"></canvas><span id="bar"></span></figure>
+<footer><button id="toggle">Play</button><input type="range" aria-label="Frame" min="0" max="479" value="95"><output></output></footer>
+<p>Drag the divider to compare the same wave. Use the arrow keys to step one frame at a time.</p></main>
+<script>
+const $=s=>document.querySelector(s), v=$('video'), c=$('canvas'),ctx=c.getContext('2d'), seek=$('input'),left=$('#left'),right=$('#right')
+let split=540
+function draw(){
+ if(v.readyState<2)return
+ const k=v.videoWidth/1080,h=v.videoHeight/3; ctx.drawImage(v,0,h*left.selectedIndex,split*k,h,0,0,split,640)
+ ctx.drawImage(v,split*k,h*right.selectedIndex,(1080-split)*k,h,split,0,1080-split,640)
+ const i=Math.min(479,Math.floor(v.currentTime*24+.00001));seek.value=i;$('output').textContent=String(i+1).padStart(3,'0')+' / 480'
+}
+v.onloadedmetadata=()=>{v.currentTime=(95+.1)/24}
+v.onseeked=draw
+function mark(e){
+ const box=c.getBoundingClientRect()
+ split=Math.min(1079,Math.max(1,Math.round(1080*(e.clientX-box.left)/box.width)))
+ $('#bar').style.left=split/10.8+'%';draw()
+}
+const f=$('figure')
+f.onpointerdown=e=>{f.setPointerCapture(e.pointerId);mark(e)}
+f.onpointermove=e=>{if(f.hasPointerCapture(e.pointerId))mark(e)}
+left.onchange=right.onchange=draw
+function refresh(){draw();if(!v.paused)requestAnimationFrame(refresh)}
+v.onplay=()=>{$('#toggle').textContent='Pause';refresh()}
+v.onpause=()=>{$('#toggle').textContent='Play';draw()}
+v.onended=()=>{v.currentTime=0}
+$('#toggle').onclick=()=>v.paused?v.play():v.pause()
+function jump(i){v.pause();v.currentTime=(Math.max(0,Math.min(479,+i))+.08)/24}
+seek.oninput=()=>jump(seek.value)
+onkeydown=e=>{
+ if(e.target.tagName==='SELECT')return
+ if(e.key===' '){e.preventDefault();$('#toggle').click()}
+ if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();jump(+seek.value+(e.key==='ArrowRight'?1:-1))}
+}
+</script></body></html>

@@ -1,0 +1,144 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Any Water — Three.js</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fffaf2;background:#071625;font:14px 'Segoe UI',sans-serif;overflow:hidden}canvas{position:fixed;inset:0;z-index:-1}header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;padding:4vh 4vw;align-items:center;gap:18px;pointer-events:none}header{top:0;background:linear-gradient(#020d1e9c,transparent)}footer{bottom:0;background:linear-gradient(transparent,#030e1bd9);padding-top:9vh;flex-wrap:wrap}button{cursor:pointer;pointer-events:auto;color:inherit;background:#07172288;border:1px solid #ffffff42;border-radius:32px;padding:11px 20px;font:inherit}button.active,button:hover{background:#fff6e8;color:#142132}div{display:flex;gap:7px;align-items:center}strong{font:normal clamp(22px,3vw,44px) Georgia,serif;letter-spacing:.14em}small{font:11px 'Segoe UI';letter-spacing:.29em}header span{display:grid;gap:10px}#info{font-size:13px;opacity:.9;text-shadow:0 1px 6px black}@media(max-width:700px){footer{justify-content:center}#info{display:none}button{padding:10px 15px}small{font-size:9px}}
+</style>
+<header><span><strong>ANY WATER</strong><small>THREE.JS &nbsp; / &nbsp; LIVE OCEAN</small></span><button id=play>Pause</button></header>
+<footer><div id=sea></div><span id=info>Tap the water to make a splash</span><button class=active id=ride>Buoyancy on</button></footer>
+<script>/* LICENSE
+/*LICENSE*/
+*/
+const T={};(function(exports){/*THREE*/
+})(T)
+</script><script>
+const waves=/*WAVES*/, presets=/*PROFILES*/
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}), scene=new T.Scene(), cam=new T.PerspectiveCamera(52,1,.04,800)
+document.body.appendChild(r.domElement)
+function resize(){r.setPixelRatio(Math.min(1.5,devicePixelRatio,1900/innerWidth));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+onresize=resize;resize()
+if(r.extensions.has('EXT_color_buffer_float')&&!location.search.includes('simple')){
+/*FFT*/
+oceanViewer()
+}else{
+document.querySelector('small').textContent='THREE.JS  /  ANALYTIC SEA'
+const U={t:{value:0},state:{value:new T.Vector4()},extra:{value:new T.Vector3()},W:{value:waves.map(v=>new T.Vector4(...v))},hit:{value:new T.Vector3(0,0,-40)}}
+const gl=`
+uniform vec4 W[35],state;
+uniform vec3 extra,hit;
+uniform float t;
+varying vec3 wp,norm;
+varying float foam;
+vec3 sea(vec2 p,float clock,out vec3 normal,out float stress){
+ vec3 v=vec3(p,0.),jac=vec3(1,1,0);
+ vec2 slope=vec2(0);
+ for(int i=0;i<35;i++){
+ vec4 w=W[i];float phase=dot(p,w.xy)*w.z-sqrt(9.81*w.z)*clock+float(i)*21.759;
+ float a=w.w*(i<8?state.x:state.y)*clamp(250./(w.z*(length(p)+1.))-.25,0.,1.);
+ vec2 sc=vec2(sin(phase),cos(phase))*a;
+ v+=1.04*vec3(-sc.x*w.xy*state.z,sc.y)/w.z;
+ slope-=sc.x*w.xy;
+ jac-=sc.y*state.z*vec3(w.xy*w.xy,w.x*w.y);
+ }
+ float J=jac.x*jac.y-jac.z*jac.z;
+ normal=normalize(vec3(-slope.x*jac.y+slope.y*jac.z,-slope.y*jac.x+slope.x*jac.z,max(.07,J)));
+ stress=smoothstep(.36,.77,1.-J)*smoothstep(-.1,.81,v.z);
+ float age=clock-hit.z,dist=length(v.xy-hit.xy);
+ float ring=dist-2.8*age;
+ float surge=step(0.,age)*exp(-1.65*abs(age)-ring*ring*3.);
+ v.z+=surge*.28*cos(6.*ring);stress+=surge*2.;
+ return v;
+}`
+const shade=`
+uniform float t;uniform vec3 extra;
+varying vec3 wp,norm;
+varying float foam;
+float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float noise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);}
+float cloud(vec2 p){float n=0.,a=.51;for(int i=0;i<5;i++){n+=a*noise(p);p=mat2(1.6,-1.2,1.2,1.6)*p+12.27;a*=.5;}return n;}
+const vec3 sun=vec3(.211,.973,.088);
+vec3 sky(vec3 d){
+ float theta=length(d-sun);
+ float altitude=max(0.,d.z);
+ float fog=exp(-altitude*4.3);
+ float c=cloud(d.xy*vec2(2.4,2.5)/(altitude+.14)+t*.009);
+ vec3 blue=mix(vec3(.045,.106,.17),vec3(.405,.518,.608),fog);
+ vec3 glow=vec3(.76,.335,.135)*exp(-theta*4.3);
+ return (blue+glow)*(.88+smoothstep(.025,.31,altitude)*.79*(c-.52))+vec3(1.,.8,.54)*(0.56*exp(-theta*22.)+4.*(1.-smoothstep(.012,.016,theta)));
+}`
+function mat(vertexShader,fragmentShader,options={}){return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:U,side:T.DoubleSide,...options})}
+let sky=new T.Mesh(new T.SphereGeometry(550,42,28),mat('varying vec3 wp; void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',shade+'void main(){gl_FragColor=vec4(sky(normalize(wp-cameraPosition)),1.);}'))
+scene.add(sky)
+let grid=new T.PlaneGeometry(2,2,500,380)
+const xy=grid.attributes.position
+for(let i=0;i<xy.count;i++){let x=xy.getX(i),y=(xy.getY(i)+1)*.5;xy.setXYZ(i,x*(8+210*y*y*y),-4+25*y+120*y**5,0)}
+grid.computeBoundingSphere()
+let ocean=new T.Mesh(grid,mat(gl+`
+void main(){wp=sea(position.xy,t,norm,foam);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,shade+`
+void main(){
+ vec3 eye=normalize(cameraPosition-wp);float dst=distance(cameraPosition,wp);
+ vec2 uv=wp.xy+vec2(.44,-.28)*t;
+ float w=cloud(uv*2.8);
+ float c=cloud(uv*13.+w*2.);
+ vec2 rip=vec2(w-.5,c-.5)+.45*(vec2(noise(uv*43.),noise(uv*26.+9.))-.5);
+ vec3 N=normalize(norm+vec3(rip*extra.z*.48/(1.+dst*.066),0.));
+ vec3 R=reflect(-eye,N);
+ float fr=.035+.965*pow(1.-clamp(dot(N,eye),0.,1.),4.);
+ vec3 water=vec3(.018,.072,.108)+vec3(.01,.19,.21)*smoothstep(-1.1,1.8,wp.z);
+ vec3 env=sky(R)*.74+vec3(1.4,.66,.25)*pow(max(0.,dot(R,sun)),280.);
+ vec3 col=mix(water,env,.09+.72*fr)+vec3(.027,.05,.055)*w;
+ float bubbles=smoothstep(.31,.85,extra.x*foam+1.3*(w-.5)+.96*(c-.5))*smoothstep(.02,.21,foam*extra.x);
+ col=mix(col,vec3(.71,.89,1.)*(.44+c*.78),bubbles);
+ col=mix(col,vec3(.41,.53,.62),min(.8,1.-exp(-dst*.009)));
+ gl_FragColor=vec4(col,1.);
+}`))
+scene.add(ocean)
+let spray=new T.BufferGeometry(),seeds=new Float32Array(24000*3)
+for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
+spray.setAttribute('position',new T.BufferAttribute(seeds,3))
+let drops=new T.Points(spray,mat(gl+`
+void main(){
+ vec3 seed=position;
+ float age=fract(seed.z+t*2.)*.5;vec2 pos=(seed.xy-.5)*vec2(33.,26.)+vec2(0,11);
+ wp=sea(pos,t-age,norm,foam);foam*=extra.y;
+ wp+=age*vec3(-.84+seed.z,-1.,1.4+seed.z*1.4-4.905*age);
+ if(seed.x<.07){age=t-hit.z;float phi=seed.z*6.2832;
+ wp=sea(hit.xy,t,norm,foam);wp.xy=hit.xy;
+ wp+=age*vec3(vec2(cos(phi),sin(phi))*(.6+seed.x*36.),2.5+seed.y*3.5-age*6.);
+ foam=step(0.,age)*(1.-smoothstep(.15,.78,age));}
+ else foam*=1.-smoothstep(.12,.48,age);
+ vec4 mv=viewMatrix*vec4(wp,1.);
+ gl_PointSize=clamp(21./max(1.,-mv.z),1.,6.);
+ gl_Position=projectionMatrix*mv;}`,`varying float foam;void main(){if(foam<.02)discard;gl_FragColor=vec4(.85,.96,1.,foam*.81*(1.-smoothstep(.18,.5,length(gl_PointCoord-.5))));}`,{transparent:true,depthWrite:false}))
+drops.frustumCulled=false;scene.add(drops)
+let target=presets.Squall,p={...target},run=true,move=true,prev=performance.now(),clock=5,tilt=0,roll=0,h=2.2
+for(const name in presets){
+ const el=document.createElement('button');el.textContent=name;el.className=target===presets[name]?'active':''
+ el.onclick=()=>{target=presets[name];for(let b of el.parentNode.children)b.classList.toggle('active',b===el)}
+ document.querySelector('#sea').appendChild(el)
+}
+play.onclick=()=>{run=!run;play.textContent=run?'Pause':'Play'}
+ride.onclick=()=>{move=!move;ride.classList.toggle('active',move);ride.textContent='Buoyancy '+(move?'on':'off')}
+function level(x,y){
+ let z=0;for(let i=0;i<35;i++){let [a,b,k,s]=waves[i];z+=1.04*s*(i<8?p.swell:p.chop)*Math.cos(k*(a*x+b*y)-Math.sqrt(9.81*k)*clock+21.759*i)/k}return z
+}
+r.domElement.onpointerdown=e=>{
+ let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam)
+ let step=new T.Vector3()
+ for(let d=.5;d<57;d+=.07){ray.ray.at(d,step);if(step.z<level(step.x,step.y)){U.hit.value.set(step.x,step.y,clock);break}}
+ if(!run)play.click()
+}
+function draw(ms){
+ let dt=Math.min(.06,(ms-prev)*.001);prev=ms
+ if(run)clock+=dt*p.rate
+ for(let k in p)p[k]+=(target[k]-p[k])*(1-Math.exp(-3*dt))
+ U.t.value=clock;U.state.value.set(p.swell,p.chop,1.26*p.pinch,p.rate);U.extra.value.set(p.foam,p.spray,p.ripples)
+ let a=level(0,2.4),b=level(0,-2.4),l=level(-1,0),rr=level(1,0),s=1-Math.exp(-dt*3.8)
+ tilt+=((move?Math.max(-.16,Math.min(.16,.103*(a-b))):0)-tilt)*s
+ roll+=((move?Math.max(-.14,Math.min(.14,.19*(rr-l))):0)-roll)*s
+ h+=((move?1.93+.22*(l+rr+a+b):2.6)-h)*s
+ cam.position.set(0,0,h);cam.up.set(0,0,1);cam.lookAt(.11,1,h+tilt-.112);cam.rotateZ(roll)
+ r.render(scene,cam);requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+}
+</script></html>

@@ -1,0 +1,86 @@
+# Build Any Water
+
+Work from the repository root. The live and comparison demos already have their runtime files. Use the steps below for development or to regenerate an export. The film pipeline writes large intermediate files into the ignored `out` folder.
+
+## Browser
+
+Install Node.js 20 or newer, Chrome and Python 3.11 or newer. The HTML bundler only needs Python's standard library. The camera, field and film tools also need the packages in requirements.txt.
+
+```sh
+npm ci
+npm run build
+npm test
+python -m pip install -r requirements.txt
+python tests/check_match.py
+```
+
+The browser checks exercise profile switching, a splash, buoyancy, mobile layout, fallback rendering, playback and frame stepping. The camera test accepts the checked-in transforms without a surface bake. When out/depth.npy exists, it also checks projected vertices.
+
+For the recorded ocean, unzip Matched-Three.zip in the repository root. Then run `node web/sync.cjs` for a replay smoke test or `npm run capture:matched` to export the entire sequence. Open Matched.html in Chrome with WebGL 2 and float targets available. The playback clock stops at the last frame. Arrow keys step one frame at a time.
+
+## Blender
+
+Use Blender 5.2 with Cycles. The three preset downloads and Drift-Matched.blend are already packed. To generate the working scene from scratch, run these commands in order.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P blender/scripts/bake.py
+python shot/ride.py
+python shot/sound.py
+blender -b --factory-startup --python-exit-code 1 -P blender/scripts/build.py
+blender -b --factory-startup --python-exit-code 1 -P blender/scripts/verify.py
+blender -b --factory-startup --python-exit-code 1 -P blender/profiles.py
+```
+
+The ride solver regenerates shot/track.json and shot/boat.json. These are already included. The scene builder saves out/Drift.blend. Append `-- --optix` to the build and profile commands to select an NVIDIA GPU. To render only one profile append `-- Harbor` to the profiles command. Windsea bakes its own foam history. Squall reuses the base bake. When changing the underlying spectra, rebake the field, spray and camera together.
+
+For the film, render the camera at 2048 × 858, frames 1 through 480, using four-digit PNG names.
+
+```sh
+blender -b out/Drift.blend -o //frames/#### -F PNG -a
+```
+
+## Unreal Engine
+
+In a separate UE 5.8 project, enable Python Editor Script Plugin and Editor Scripting Utilities. Install EasyWaterscape under `/Game/EasyWaterscape`. The scripts reference its mesh tile, swell normals, foam and sea-current textures.
+
+Run **unreal/presets.py** via Execute Python Script from an empty level. It builds the live surface, spray, sky, paired instance presets and L_AnyWater under `/Game/AnyWaterStudy`. Switch the OS Wind sea and OS Spindrift material instances as a pair. Rerunning the script rebuilds the generated materials in this folder. Use a project where those names are available.
+
+For the matched film, finish the Blender bake first. Then produce the displacement, foam, normals and droplet banks.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P blender/scripts/fields.py -- 0
+blender -b --factory-startup --python-exit-code 1 -P blender/scripts/fields.py -- 1
+python unreal/pack.py
+python web/pack_match.py
+```
+
+The last command recreates the optional browser replay data from the same files. Run unreal/import_fields.py, then unreal/recorded.py in the UE editor. Open L_Drift and run unreal/sequence.py once to create the camera sequence. Keep the generated texture names and settings. The camera sequence alone does not advance the material clocks in lockstep.
+
+For offline capture, use a dedicated offscreen editor with L_Drift open and an empty out/final_frames folder. Run unreal/capture.py in that instance. It pilots the camera, steps the material clocks, captures 480 images and **quits the editor** on completion or error. The results are numbered 0000 through 0479.
+
+## Films
+
+Use FFmpeg and ffprobe on PATH. The reference graphics use the installed Windows fonts Baskerville Old Face, Century Gothic, Segoe UI and Times New Roman. The logo SVGs identify the rendering tools.
+
+After rendering Blender, Unreal and Three.js and synthesizing out/Sound.wav, run the following.
+
+```sh
+npm run film:titles
+npm run film:stack
+python film/wipe.py
+python tests/check_films.py
+```
+
+The 20-second exports use 24 fps and stereo audio. The first wipe starts from the right, the second from the left. Both wait briefly on the midpoint. The comparison demo uses a smaller encode of the vertical film in media/compare.mp4.
+
+## Coordinate convention
+
+Each tuple below refers to the same point. Blender uses metres with Z up. Unreal uses centimetres with X forward. Three.js uses metres with Y up.
+
+| Renderer | Coordinates |
+| --- | --- |
+| Blender | (x, y, z) |
+| Unreal | (100y, 100(x − 11), 100z) |
+| Three.js | (x − 11, z, −y) |
+
+The near field is a 448 × 448 lattice with 6.8 cm spacing. Its 8-bit offsets introduce small quantization errors. Normals, foam, rendering and the transition to the far field affect the final image. The metrics in verification measure camera projection and sample transfer before shading.

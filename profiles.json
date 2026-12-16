@@ -1,0 +1,5 @@
+{
+  "Harbor": {"swell":0.16,"chop":0.28,"pinch":0.64,"rate":0.81,"foam":0.09,"spray":0.0,"ripples":0.42},
+  "Windsea":{"swell":0.62,"chop":0.83,"pinch":0.95,"rate":1.0,"foam":0.84,"spray":0.55,"ripples":0.84},
+  "Squall":{"swell":1.0,"chop":1.0,"pinch":1.0,"rate":1.0,"foam":1.18,"spray":1.0,"ripples":1.0}
+}
