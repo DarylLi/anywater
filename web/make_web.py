@@ -16,3 +16,12 @@ sea=(vendor/'sea.js').read_text().replace("import * as THREE from 'three';","").
 fft=(here/'fft.js').read_text(encoding='utf-8-sig').replace('/*SEA_SOURCE*/',sea)
 src=src.replace('/*FFT*/','/*'+(vendor/'ultra-water.txt').read_text()+'*/\n'+fft)
 (here.parent/'index.html').write_text(src,encoding='utf-8',newline='\n')
+# The dive uses the same FFT and surface materials up to camera initialization.
+dive=src[:src.index('const U=water.uniforms')]
+dive=dive.replace('Any Water — Three.js','Any Water — Dive').replace('LIVE OCEAN','UNDER THE SURFACE')
+dive=dive.replace('new vec(.213,.102,-.972)','new vec(.27,.62,-1.)')
+dive=dive[:dive.index('<footer>')]+'''<footer><button id="ride">Restart</button><input id="time" type="range" aria-label="Time in seconds" value="0" min="0" max="12" step="0.01" style="flex:1;min-width:80px;accent-color:#c3eeee;pointer-events:auto"><span id="info" style="min-width:86px"></span></footer>
+'''+dive[dive.index('<script>/* LICENSE'):]
+dive+=(here/'dive.js').read_text(encoding='utf-8-sig')
+dive+="\noceanViewer()\n}else document.querySelector('small').textContent='WebGL 2 floating point support required'\n</script></html>\n"
+(here.parent/'Dive.html').write_text(dive,encoding='utf-8',newline='\n')

@@ -2,23 +2,26 @@
 
 A live Three.js ocean and a 20-second wave study in Unreal Engine, Blender and Three.js. The comparison uses one moving camera, so you can follow the same crest as the renderer changes.
 
-[![Unreal Engine and Blender at the same instant](media/wipe.jpg)](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4)
+[![Unreal Engine and Blender at the same instant](media/wipe.jpg)](media/compare.mp4)
 
-[Download the widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
+[Current comparison](media/compare.mp4) � [Original v0.1.0 widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Original vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
 
-The films, still and Compare viewer show the original v0.1.0 Unreal render, which used four EasyWaterscape assets. The current Unreal scripts generate their own water grid, ripples, foam pattern and cloud noise. See [the dependency history](NOTICES.md).
+The still and Compare viewer use the new standalone Unreal render. The original v0.1.0 downloads used four EasyWaterscape assets. See [the dependency history](NOTICES.md).
 
 ## Try it locally
 
-Clone the repository or download its source ZIP and extract it. The two main demos open directly from disk in Chrome. Neither requires a build or a server.
+Clone the repository or download its source ZIP and extract it. The live ocean, Dive and Compare open directly from disk in Chrome. They need no build or server.
 
 | Open locally | What you can do |
 | --- | --- |
 | [index.html](index.html) | Choose **Harbor**, **Windsea** or **Squall**. Click the water to splash, pause the simulation or turn camera buoyancy off. |
+| [Dive.html](Dive.html) | Follow a 12-second descent through the moving surface, then look up at the refracted sky. Pause or drag the time slider. Requires WebGL 2 and floating-point render targets. |
 | [Compare.html](Compare.html) | Choose two renderers and drag the divider. Space toggles playback. Arrow keys step through the 480 frames. This viewer uses the included compact movie. |
 | [Matched.html](Matched.html) | Render the shared shot in WebGL 2. First extract [Matched-Three.zip](https://github.com/apekshik/anywater/releases/download/v0.1.0/Matched-Three.zip) into the repository root. Check that `out/sync/drops.js` exists. |
 
 The live ocean runs a four-cascade GPU simulation with a simpler analytic fallback. The matched replay needs floating-point render targets. It reads about 1 GB of recorded wave and spray data locally.
+
+See [the optical and motion references](REFERENCES.md) for the dive and the [Breakwater prototype](interactions/README.md) for wave impacts and boat buoyancy. Breakwater needs the recorded ocean field.
 
 ## Use the water in a scene
 

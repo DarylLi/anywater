@@ -8,3 +8,4 @@ web/vendor/* linguist-vendored=true
 verification/*.json linguist-generated=true
 index.html -diff
 Matched.html -diff
+Dive.html linguist-generated=true -diff

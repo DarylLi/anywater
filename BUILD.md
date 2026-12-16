@@ -18,6 +18,18 @@ The browser checks exercise profile switching, a splash, buoyancy, mobile layout
 
 For the recorded ocean, unzip Matched-Three.zip in the repository root. Then run `node web/sync.cjs` for a replay smoke test or `npm run capture:matched` to export the entire sequence. Open Matched.html in Chrome with WebGL 2 and float targets available. The playback clock stops at the last frame. Arrow keys step one frame at a time.
 
+## Under the surface
+
+Run `python web/make_web.py` to rebuild both index.html and Dive.html. The dive uses the same FFT ocean with its own lighting and camera. The live version is silent. Run the following with Chrome and FFmpeg available to test the viewer and generate the stereo film.
+
+```sh
+node web/dive.cjs
+node web/dive.cjs all
+python film/dive.py
+```
+
+The first command checks the waterline crossing, seeking and restart in Chrome. The full run writes 288 frames and measured lens depths under out/dive. The encoder uses the measured crossing time to synchronize the sound in out/Any-Water-Dive.mp4. The [reference notes](REFERENCES.md) explain how the light model works.
+
 ## Blender
 
 Use Blender 5.2 with Cycles. The three preset downloads and Drift-Matched.blend are already packed. To generate the working scene from scratch, run these commands in order.
@@ -73,6 +85,8 @@ npm run film:titles
 npm run film:stack
 python film/wipe.py
 python tests/check_films.py
+ffmpeg -y -i out/Any-Water-Matched.mp4 -vf scale=720:1280 -c:v libx264 -preset fast -crf 23 -c:a aac -b:a 128k -movflags +faststart media/compare.mp4
+ffmpeg -y -ss 5.96 -i out/Any-Water-X.mp4 -frames:v 1 -vf scale=1280:720 -q:v 2 media/wipe.jpg
 ```
 
 The 20-second exports use 24 fps and stereo audio. The first wipe starts from the right, the second from the left. Both wait briefly on the midpoint. The comparison demo uses a smaller encode of the vertical film in media/compare.mp4.
