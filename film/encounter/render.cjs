@@ -1,0 +1,35 @@
+// Build a separate viewer and render real WebGL frames. Keep Dive.html intact.
+const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,'beluga')
+const read=p=>fs.readFileSync(p,'utf8'),put=(p,s)=>fs.writeFileSync(p,s)
+const setup="const asset='"+fs.readFileSync(path.join(__dirname,'beluga.glb')).toString('base64')+"'\n"+read(path.join(__dirname,'swim.js'))
+const movie=read(path.join(out,'Dive-Matched.html')).replace('function draw(sec){',setup+'\nfunction draw(sec){')
+ .replace('r.setRenderTarget(focus);r.render(gather,flat)','follow(sec);r.setRenderTarget(focus);r.render(gather,flat)')
+ .replace('duration=12','duration=16').replace('max="12"','max="16"').replace('DRIFT / DIVE','ENCOUNTER')
+if(!movie.includes('follow(sec)')||!movie.includes('window.belugaReady'))throw Error('Unexpected dive template')
+const url=pathToFileURL(path.join(out,'Encounter.html')).href
+put(path.join(out,'Encounter.html'),movie)
+const all=process.argv.includes('all')
+const dir=path.join(dst,all?'frames':'proof')
+fs.mkdirSync(dir,{recursive:true})
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-unsafe-swiftshader']})
+ try{
+ const p=await b.newPage({viewport:all?{width:1920,height:1080}:{width:1024,height:576}})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ await p.goto(url+'?capture')
+ await p.evaluate(()=>window.belugaReady)
+ const track=JSON.parse(read(path.join(out,'submerge/track.json'))).slice(0,81)
+ const list=all?Array.from({length:303},(_,j)=>81+j):[88,127,152,166,187,210,233,258,286,308,334,359,383]
+ for(const i of list){
+   const [data,pose]=await p.evaluate(i=>[window.diveFrame(i/24)[0],window.ridePose()],i)
+   if(errors.length)throw Error(errors.join('\n').slice(0,1600))
+   put(path.join(dir,String(i).padStart(4,'0')+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
+   track[i]=pose
+   if(i%24===0||!all)console.log(i,pose.depth.toFixed(2))
+ }
+ put(path.join(dir,'track.json'),JSON.stringify(track))
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
