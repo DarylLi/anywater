@@ -17,7 +17,7 @@ for(const mesh of whale.children){
  copy.frustumCulled=false
  closeAnimal.add(copy)
 }
-closeAnimal.scale.setScalar(.89)
+closeAnimal.scale.setScalar(tightPass?1.02:.89)
 const sliceImage=new T.WebGLRenderTarget(768,432)
 const passImage=new T.WebGLRenderTarget(768,432,{type:T.HalfFloatType,depthBuffer:false,
  generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -38,6 +38,17 @@ lensPass.material.fragmentShader='uniform sampler2D closeLayer; uniform bool use
     rgb=rgb*(1.-front.a)+front.rgb;
    }
    vec2 delta=source.xy-uv;`)
+function foreground(sec){
+ const dt=sec-7.54,entry=1.-ease(5.,6.79,sec)
+ swim(sec*1.21+.54,closeAnimal,closeSpine)
+ if(tightPass){
+  closeAnimal.position.set(-.76-4.12*dt+4.65*entry,-3.16-.07*dt+.058*Math.sin(sec*2.9),-5.19+.41*dt-.18*dt*dt)
+  closeAnimal.rotation.set(.18-.09*dt,Math.PI+Math.atan2(.41-.36*dt,4.12),-.039-.042*Math.cos(2.1*sec),'YZX')
+ }else{
+  closeAnimal.position.set(-1.03-3.97*dt+4.65*entry,-2.54-.18*dt+.058*Math.sin(sec*2.9),-6.13+1.11*dt-.36*dt*dt+1.1*entry)
+  closeAnimal.rotation.set(.31-.16*dt,Math.PI+Math.atan2(1.11-.72*dt,3.97),-.039-.042*Math.cos(2.1*sec),'YZX')
+ }
+}
 function closePass(t){
  const visible=t>4.98&&t<9.81
  lensPass.material.uniforms.useClose.value=visible
@@ -50,15 +61,11 @@ function closePass(t){
  r.clear()
  for(let j=0;j<count;j++){
   // Stratified shutter with a golden-angle pupil and a locked distant focus.
-  const f=(j+.5)/count,sec=t+(f-.5)*.023,dt=sec-7.54
+  const f=(j+.5)/count,sec=t+(f-.5)*.023
   const angle=j*2.39996323,radius=.044*Math.sqrt(((j*5)%count+.5)/count)
   aperture.value.set(Math.cos(angle)*radius,Math.sin(angle)*radius)
   shutterTime.value=sec
-  swim(sec*1.21+.54,closeAnimal,closeSpine)
-  // Keep the whole animal outside the frustum before its nose enters.
-  const entry=1.-ease(5.,6.79,sec)
-  closeAnimal.position.set(-1.03-3.97*dt+4.65*entry,-2.54-.18*dt+.058*Math.sin(sec*2.9),-6.13+1.11*dt-.36*dt*dt+1.1*entry)
-  closeAnimal.rotation.set(.31-.16*dt,Math.PI+Math.atan2(1.11-.72*dt,3.97),-.039-.042*Math.cos(2.1*sec),'YZX')
+  foreground(sec)
   r.autoClear=true
   r.setRenderTarget(sliceImage);r.render(passScene,cam)
   r.autoClear=false

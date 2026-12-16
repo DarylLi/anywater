@@ -1,15 +1,16 @@
 """Build an editable Cycles encounter from the same shot, anatomy and pigment as WebGL."""
-import bpy as b, numpy as np, json, math, struct, sys
+import bpy as b, numpy as np, json, math, sys
 from pathlib import Path
 from mathutils import Matrix, Vector
 
 here=Path(__file__).resolve().parent
 out=here.parents[1]/'out'
-run=out/'orca-skin'
+pod='--pod' in sys.argv
+run=out/('orca-pod' if pod else 'orca-skin')
 plates=run/'cycles'
 plates.mkdir(exist_ok=True)
 source=out/'submerge'
-scene_path=run/'Orca-Underwater.blend'
+scene_path=run/('Orca-Pod.blend' if pod else 'Orca-Underwater.blend')
 basis=Matrix.Rotation(math.pi/2,4,'X')
 
 def open_scene(path):
@@ -56,50 +57,21 @@ def camera():
   cache.eval_frame=offset
   cache.keyframe_insert(data_path='eval_frame',frame=frame)
 
-def swim(p,pose,t):
- x,h,z=p.T
- u=np.clip((x+3.64249)/7.16146,0,1)
- j=np.minimum((64*u).astype(int),63)
- bones=np.array(pose['bones'])
- bx,by,r,w=(bones[j]+(bones[j+1]-bones[j])*(64*u-j)[:,None]).T
- def smooth(a,b,v):
-  k=np.clip((v-a)/(b-a),0,1)
-  return k*k*(3-2*k)
- swing=smooth(.72,1.26,abs(z))*smooth(.55,.72,u)*(-.18+.21*np.sin(.62*t*1.74+.32*np.sign(z)))
- flex=(1-smooth(.035,.119,u))*abs(z)*.129*np.sin(t*1.74-4.7)
- taper=1-.35*np.exp(-((x+2.51)*1.54)**2)
- y=h*taper+swing*.59+flex
- dorsal=smooth(.73,1.97,h)**2
- xx=bx-y*np.sin(r)-.31*(1-smooth(-3.3,-1.35,x))-.12*dorsal
- zz=z*(1.16+(taper-1.16)*smooth(-3.18,-2.92,x))+w+.127*dorsal
- return np.stack([xx,by+y*np.cos(r),zz],axis=1).astype('f')
+sys.path.insert(0,str(here))
+from pod_mesh import swim,primitives
 
 def anatomy():
- data=(here/'orca.glb').read_bytes()
- size=struct.unpack_from('<I',data,12)[0]
- doc=json.loads(data[20:20+size])
- def attr(i,n,dtype='<f4'):
-  a=doc['accessors'][i]
-  start=28+size+doc['bufferViews'][a['bufferView']].get('byteOffset',0)+a.get('byteOffset',0)
-  count=a['count']*(1 if a['type']=='SCALAR' else n)
-  return np.frombuffer(data,dtype,count=count,offset=start).reshape(-1,n)
  points,faces,uvs,mats=[],[],[],[]
  start=0
- for obj in doc['nodes']:
-  if 'mesh' not in obj:continue
-  prim=doc['meshes'][obj['mesh']]['primitives'][0]
-  a=prim['attributes']
-  pos=attr(a['POSITION'],3)+obj.get('translation',[0,0,0])
-  if prim['material']==2:pos[:,2]+=.01*np.sign(obj['translation'][2])
-  idx=attr(prim['indices'],3,'<u2')
-  uv=attr(a['TEXCOORD_0'],2)[idx.ravel()].copy()
+ for pos,idx,tex,part,_ in primitives():
+  uv=tex[idx.ravel()].copy()
   uv[:,1]=1-uv[:,1]
   # Weld UV splits and preserve the UVs per loop.
   _,first,remap=np.unique(pos.round(5),axis=0,return_index=True,return_inverse=True)
   points.append(pos[first])
   faces.append(remap.ravel()[idx]+start)
   uvs.append(uv)
-  mats.extend([0 if prim['material']==0 else 1 if prim['material']==2 else 2]*len(idx))
+  mats.extend([0 if part==0 else 1 if part==2 else 2]*len(idx))
   start+=len(first)
  p=np.vstack(points)
  me=b.data.meshes.new('Orcinus orca • 7.16 m')
@@ -109,6 +81,7 @@ def anatomy():
  for mat in [coat(),detail('Cornea',.105),detail('Lip and blowhole',.42)]:me.materials.append(mat)
  me.polygons.foreach_set('material_index',np.array(mats,dtype=np.int32))
  me.polygons.foreach_set('use_smooth',np.ones(len(mats),bool))
+ if pod:return animate_pod(me,p)
  animal=put(me)
  animal.rotation_mode='QUATERNION'
  poses=json.loads((run/'swim.json').read_text())
@@ -204,7 +177,7 @@ def detail(name,rough):
  return mat
 def coat():
  mat,bs=material('Orca • pigment, polished skin and healed rake marks')
- im=b.data.images.load(str(run/'pigment-roughness-height.png'))
+ im=b.data.images.load(str(out/'orca-skin/pigment-roughness-height.png'))
  im.colorspace_settings.name='Non-Color'
  im.pack()
  tex=node('TexImage',-1450,260,'4K · pigment / roughness / relief',image=im)
@@ -218,6 +191,9 @@ def coat():
  link(sep.outputs[2],bump.inputs['Height'])
  link(bump.outputs[0],bs.inputs['Normal'])
  pos=node('NewGeometry',-1520,930).outputs['Position']
+ if pod:
+  field_light(pos,bs,pigment)
+  return mat
  caustic=node('TexVoronoi',-1220,930,'Moving shafts',feature='DISTANCE_TO_EDGE',voronoi_dimensions='4D')
  caustic.inputs['Scale'].default_value=1.22
  caustic.inputs['W'].driver_add('default_value').driver.expression='frame/125'
@@ -228,6 +204,75 @@ def coat():
  link(calc('MULTIPLY',streak,.007,-200,680),bs.inputs['Emission Strength'])
  bs.inputs['Emission Color'].default_value=(.2,.74,1,1)
  return mat
+
+def animate_pod(mesh,p):
+ track=json.loads((run/'frames/track.json').read_text())
+ for j,name in enumerate(('Lead','Companion','Near pass')):
+  me=mesh.copy() if j<2 else mesh
+  animal=put(me)
+  animal.name=name
+  animal.rotation_mode='QUATERNION'
+  if j==0:hero=animal
+  start,end,step=(120,236,2) if j==2 else (81,383,4)
+  for i,hidden in [(start-1,True),(start,False),(end,False),(end+1,True)]:
+   for attr in ['hide_render','hide_viewport']:
+    setattr(animal,attr,hidden)
+    animal.keyframe_insert(data_path=attr,frame=i+1)
+  for i in range(start,end+1):
+   pose=track[i]['animals'][j]
+   animal.matrix_world=basis@Matrix(np.array(pose['matrix']).reshape(4,4).T)
+   key(animal,i)
+   animal.keyframe_insert(data_path='scale',frame=i+1)
+   if (i-start)%step and i!=end:continue
+   k=animal.shape_key_add(name='Stroke %03d'%i,from_mix=False)
+   me.shape_keys.use_relative=False
+   k.data.foreach_set('co',swim(p,pose,pose['time']).ravel())
+   k.interpolation='KEY_CATMULL_ROM'
+   me.shape_keys.eval_time=k.frame
+   me.shape_keys.keyframe_insert(data_path='eval_time',frame=i+1)
+  animal.modifiers.new('Smooth silhouette','SUBSURF').render_levels=1
+ dof=sc.camera.data.dof
+ dof.use_dof=True
+ dof.focus_object=hero
+ for frame,stop in [(1,4.),(131,4.),(155,.39),(207,.39),(230,4.)]:
+  dof.aperture_fstop=stop
+  dof.keyframe_insert(data_path='aperture_fstop',frame=frame)
+ return hero
+
+def field_light(pos,bs,pigment):
+ # Project along the refracted beam in Blender Z-up coordinates.
+ sep=node('SeparateXYZ',-2160,1570)
+ link(pos,sep.inputs[0])
+ x,y,z=sep.outputs
+ uv=node('CombineXYZ',-1360,1410)
+ for j,(axis,slope,sign,centre) in enumerate([(x,.412,1.,8.),(y,-.347,1.,-4.4)]):
+  v=calc('ADD',axis,calc('MULTIPLY',slope,z,-1980,1690-j*220),-1800,1640-j*220)
+  link(calc('DIVIDE',calc('ADD',v,centre,-1650,1640-j*220),14.,-1490,1640-j*220),uv.inputs[j])
+ img=b.data.images.load(str(run/'frames/field0081.png'))
+ img.source='SEQUENCE'
+ img.colorspace_settings.name='Non-Color'
+ tex=node('TexImage',-1130,1600,'Refracted energy at three depths',image=img,extension='CLIP')
+ tex.image_user.frame_start=82
+ tex.image_user.frame_offset=80
+ tex.image_user.frame_duration=303
+ tex.image_user.use_auto_refresh=True
+ link(uv.outputs[0],tex.inputs[0])
+ split=node('SeparateColor',-800,1570)
+ link(tex.outputs[0],split.inputs[0])
+ flux=split.outputs[0]
+ for j in (1,2):
+  mix=node('MixRGB',-480+210*j,1770)
+  link(calc('DIVIDE',calc('ADD',z,1.31+1.38*(j-1),-800,1190-j*180),-1.38,-570,1190-j*180),mix.inputs[0])
+  link(flux,mix.inputs[1]);link(split.outputs[j],mix.inputs[2])
+  flux=mix.outputs[0]
+ dot=node('VectorMath',-560,1280,operation='DOT_PRODUCT')
+ link(pos.node.outputs['Normal'],dot.inputs[0])
+ dot.inputs[1].default_value=(-.363,.306,.88)
+ lit=calc('MAXIMUM',dot.outputs['Value'],0,-310,1190)
+ streak=calc('MAXIMUM',calc('SUBTRACT',flux,.10,135,1540),0,310,1540)
+ link(pigment,bs.inputs[0])
+ link(calc('MULTIPLY',calc('MULTIPLY',lit,streak,490,1340),.48,690,1340),bs.inputs['Emission Strength'])
+ bs.inputs['Emission Color'].default_value=(.46,.89,1,1)
 
 def suspension():
  # Tiny flecks travel with the current. True scene depth supplies parallax and defocus.
@@ -265,8 +310,8 @@ if '--load' in sys.argv:sc=open_scene(scene_path)
 else:
  sc=open_scene(source/'Any-Water-Dive.blend')
  camera();ground();animal=anatomy();suspension()
- sc.render.resolution_x,sc.render.resolution_y=1920,1080
- sc.cycles.samples=16
+ sc.render.resolution_x,sc.render.resolution_y=(1152,648) if pod else (1920,1080)
+ sc.cycles.samples=6 if pod else 16
  sc.cycles.use_denoising=True
  sc.cycles.max_bounces=2
  sc.cycles.use_adaptive_sampling=False
@@ -311,7 +356,7 @@ if '--movie' in sys.argv:
  sc.render.resolution_percentage=100
  folder=run/'blender-frames'
  folder.mkdir(exist_ok=True)
- for i in range(81,384):
+ for i in (dict.fromkeys([181,255,145,324,*range(81,384)]) if pod else range(81,384)):
   path=folder/f'{i:04d}.jpg'
   if path.exists():continue
   sc.frame_set(i+1)

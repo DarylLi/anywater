@@ -1,8 +1,8 @@
 // Build a separate viewer and render real WebGL frames. Keep Dive.html intact.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
-const lighting=process.argv.includes('--light'),orca=lighting||process.argv.includes('--orca')
-const species=orca?'orca':'beluga',viewer=lighting?'Orca-Light.html':orca?'Orca-Skin.html':'Encounter.html'
-const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,lighting?'orca-light':orca?'orca-skin':species)
+const pod=process.argv.includes('--pod'),lighting=pod||process.argv.includes('--light'),orca=lighting||process.argv.includes('--orca')
+const species=orca?'orca':'beluga',viewer=pod?'Orca-Pod.html':lighting?'Orca-Light.html':orca?'Orca-Skin.html':'Encounter.html'
+const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,pod?'orca-pod':lighting?'orca-light':orca?'orca-skin':species)
 const read=p=>fs.readFileSync(p,'utf8'),put=(p,s)=>fs.writeFileSync(p,s)
 const setup="const asset='"+fs.readFileSync(path.join(__dirname,species+'.glb')).toString('base64')+"'\n"+read(path.join(__dirname,orca?'orca.js':'swim.js'))
  .replace('/* ORCA_SKIN */',orca?read(path.join(__dirname,'orca_skin.glsl')):'')
@@ -10,6 +10,8 @@ let movie=read(path.join(out,'Dive-Matched.html')).replaceAll('\r\n','\n').repla
  .replace('r.setRenderTarget(focus);r.render(gather,flat)','follow(sec);r.setRenderTarget(focus);r.render(gather,flat)')
  .replace('duration=12','duration=16').replace('max="12"','max="16"').replace('DRIFT / DIVE',orca?'ORCA':'ENCOUNTER')
 if(lighting)movie=require('./light.cjs')(movie.replaceAll('\r\n','\n'))
+if(lighting)movie=movie.replace('const passScene=', 'const tightPass='+pod+'; const passScene=')
+if(pod)movie=movie.replace('window.ridePose=',read(path.join(__dirname,'pod_cache.js'))+'\nwindow.ridePose=')
 if(!movie.includes('follow(sec)')||!movie.includes('window.animalReady'))throw Error('Unexpected dive template')
 const url=pathToFileURL(path.join(out,viewer)).href
 put(path.join(out,viewer),movie)
@@ -31,6 +33,13 @@ fs.mkdirSync(dir,{recursive:true})
    const [data,pose]=await p.evaluate(i=>[window.diveFrame(i/24)[0],window.ridePose()],i)
    if(errors.length)throw Error(errors.join('\n').slice(0,1600))
    put(path.join(dir,String(i).padStart(4,'0')+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
+   if(pod){
+    const [animals,field,mist]=await p.evaluate(i=>window.cachePod(i/24),i)
+    pose.animals=animals
+    const id=String(i).padStart(4,'0')
+    put(path.join(dir,'field'+id+'.png'),Buffer.from(field,'base64'))
+    put(path.join(dir,'mist'+id+'.jpg'),Buffer.from(mist,'base64'))
+   }
    track[i]=pose
    if(i%24===0||!all)console.log(i,pose.depth.toFixed(2))
  }
