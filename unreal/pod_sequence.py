@@ -7,6 +7,10 @@ exec((folder/'control.py').read_text(encoding='utf-8-sig'))
 root=folder.parent/'out/orca-pod'
 core=P
 P='/Game/AnyWaterPod/'
+under='-Underface' in u.SystemLibrary.get_command_line()
+dest='/Game/AnyWaterUnder/' if under else P
+level='L_Under' if under else 'L_Pod'
+shot='LS_Under' if under else 'LS_Pod'
 asset=u.AssetToolsHelpers.get_asset_tools()
 def prop(obj,**kwargs):
  for k,v in kwargs.items():obj.set_editor_property(k,v)
@@ -44,16 +48,17 @@ def parameter(s,name,i,value):
 
 def build():
  global seq
- assert not E.does_asset_exist(P+'LS_Pod'),'Existing shot preserved'
+ assert not E.does_asset_exist(dest+shot),'Existing shot preserved'
  anim=import_anim()
  skin=u.load_asset(P+'M_Pod')
- M.set_material_usage(skin,u.MaterialUsage.MATUSAGE_GEOMETRY_CACHE)
- M.recompile_material(skin)
- E.save_loaded_asset(skin,False)
- if not E.does_asset_exist(P+'L_Pod'):
-  assert L.new_level_from_template(P+'L_Pod',core+'L_Dive')
- else:assert L.load_level(P+'L_Pod')
- assert U.get_editor_world().get_name()=='L_Pod'
+ if not under:
+  M.set_material_usage(skin,u.MaterialUsage.MATUSAGE_GEOMETRY_CACHE)
+  M.recompile_material(skin)
+  E.save_loaded_asset(skin,False)
+ if not E.does_asset_exist(dest+level):
+  assert L.new_level_from_template(dest+level,core+'L_Dive')
+ else:assert L.load_level(dest+level)
+ assert U.get_editor_world().get_name()==level
  a=next((a for a in A.get_all_level_actors() if a.get_actor_label()=='Orca Pod'),None)
  if a is None:
   a=A.spawn_actor_from_class(u.GeometryCacheActor,V(),u.Rotator())
@@ -67,8 +72,13 @@ def build():
  cc=cam.get_component_by_class(u.CameraComponent)
  sea=actor('Wind sea')
  sky=actor('Dawn')
+ if under:
+  for o,cls,m in [(sea,u.InstancedStaticMeshComponent,'M_Window'),(sky,u.StaticMeshComponent,'M_WaterColumn')]:
+   mat=u.load_asset(dest+m)
+   assert mat,m
+   o.get_component_by_class(cls).set_material(0,mat)
  A.set_selected_level_actors([])
- seq=asset.create_asset('LS_Pod',P.rstrip('/'),u.LevelSequence,u.LevelSequenceFactoryNew())
+ seq=asset.create_asset(shot,dest.rstrip('/'),u.LevelSequence,u.LevelSequenceFactoryNew())
  seq.set_display_rate(u.FrameRate(24,1))
  seq.set_tick_resolution_directly(u.FrameRate(24000,1))
  seq.set_playback_start(81)
@@ -92,13 +102,16 @@ def build():
  for i,d in enumerate(track[81:],81):
   x,y,z=d['eye']
   pitch,yaw,roll=map(math.degrees,angles[i-81])
-  lens=math.degrees(2*math.atan(16/9*math.tan(math.radians(d['fov'])/2)*18/20.6))
+  lens=math.degrees(2*math.atan(16/9*math.tan(math.radians(d['fov'])/2)*(1. if under else 18/20.6)))
   vals=(-100*z,100*x,100*y,-roll,pitch,-yaw,lens)
   for ch,value in zip([*transform[:6],fov],vals):
    ch.add_key(u.FrameNumber(i),value,interpolation=u.MovieSceneKeyInterpolation.LINEAR)
   parameter(coat,'Shot',i,i-81)
-  parameter(waves,'FrameIndex',i,round(81+(i-81)*52/62 if i<143 else 133+(i-143)*154/240))
-  for s in [waves,dome]:parameter(s,'Wet',i,d['depth'])
+  if under:
+   for s in [waves,dome]:parameter(s,'Shot',i,i-81)
+  else:
+   parameter(waves,'FrameIndex',i,round(81+(i-81)*52/62 if i<143 else 133+(i-143)*154/240))
+   for s in [waves,dome]:parameter(s,'Wet',i,d['depth'])
   if i==255:
    cam.set_actor_location_and_rotation(V(*vals[:3]),u.Rotator(roll=-roll,pitch=pitch,yaw=-yaw),False,True)
    cc.set_field_of_view(lens)

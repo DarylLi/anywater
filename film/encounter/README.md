@@ -1,5 +1,9 @@
 # Any Water · Encounter
 
+## [Underwater surface shaders and matched HD renders](Underside.md)
+
+The latest comparison uses the same FFT phase, moving reflections, breaking foam and depth-dependent light in all three engines.
+
 ## [AnyWater hero and synchronized replay](Pod.md)
 
 The closer foreground pass is available in Three.js, Blender and Unreal Engine. The 32-second cut plays the uninterrupted Blender dive first, followed by all three views together.

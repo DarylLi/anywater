@@ -7,7 +7,9 @@ exec((folder/'dive.py').read_text(encoding='utf-8-sig').split('import json\nbase
 P='/Game/AnyWaterPod/'
 root=folder.parent/'out/orca-pod'
 cache=root/'cache'
-out=root/'ue'
+under='-Underface' in u.SystemLibrary.get_command_line()
+proof='-ProofPod' in u.SystemLibrary.get_command_line()
+out=folder.parent/'out/underface'/('testue' if proof else 'ue') if under else root/'ue'
 out.mkdir(exist_ok=True)
 def data_tex(name):
  if not E.does_asset_exist(P+name):
@@ -46,8 +48,10 @@ def pose(i):
  x,y,z=data['eye']
  pitch,heading,roll=angles[i-81]
  cam.set_actor_location_and_rotation(V(-z*100,x*100,y*100),u.Rotator(pitch=math.degrees(pitch),yaw=-math.degrees(heading),roll=-math.degrees(roll)),False,True)
- cc.set_field_of_view(math.degrees(2*math.atan(16/9*math.tan(math.radians(data['fov'])/2)*18/20.6)))
- sea.set_scalar_parameter_value('FrameIndex',float(round(81+(i-81)*52/62 if i<143 else 133+(i-143)*154/240)))
+ cc.set_field_of_view(math.degrees(2*math.atan(16/9*math.tan(math.radians(data['fov'])/2)*(1. if under else 18/20.6))))
+ if under:
+  for m in (sky,sea):m.set_scalar_parameter_value('Shot',float(i-81))
+ else:sea.set_scalar_parameter_value('FrameIndex',float(round(81+(i-81)*52/62 if i<143 else 133+(i-143)*154/240)))
  for m in (sky,sea):m.set_scalar_parameter_value('Wet',data['depth'])
  dynamic.set_scalar_parameter_value('Shot',float(i-81))
  for j,c in enumerate(pod):
@@ -71,7 +75,8 @@ def tick(dt):
   hold+=1
   if hold==4:
    last=file(queue.pop(0))
-   cmd('HighResShot 1152x648 filename='+last.as_posix())
+   res='1920x1080' if under else '1152x648'
+   cmd('HighResShot '+res+' filename='+last.as_posix())
    hold=0
  except Exception:
   traceback.print_exc()
@@ -84,10 +89,18 @@ try:
  angles=json.loads((cache/'angles.json').read_text())
  uvs=[u.Vector2D(x,y) for x,y in struct.iter_unpack('<ff',(cache/'uv.bin').read_bytes())]
  indices=[x for x, in struct.iter_unpack('<i',(cache/'faces.bin').read_bytes())]
- skin=material('M_Pod')
- inputs=dict(WP=node('WorldPosition'),Cam=node('CameraPositionWS'),NormalWS=node('PixelNormalWS'),UV=node('TextureCoordinate'),Skin=data_tex('PodSkin'),Density=data_tex('PodFlux'),Shot=node('ScalarParameter',parameter_name='Shot',default_value=100.))
- wire(custom((folder/'pod.hlsl').read_text(encoding='utf-8-sig'),inputs),'EMISSIVE_COLOR')
- finish()
+ if under:
+  exec((folder/'ceiling.py').read_text(encoding='utf-8-sig'))
+  surface,dome=build_ceiling()
+  actor('Wind sea').get_component_by_class(u.InstancedStaticMeshComponent).set_material(0,surface)
+  actor('Dawn').get_component_by_class(u.StaticMeshComponent).set_material(0,dome)
+  cmd('ShowFlag.Tonemapper 0')
+  skin=u.load_asset(P+'M_Pod')
+ else:
+  skin=material('M_Pod')
+  inputs=dict(WP=node('WorldPosition'),Cam=node('CameraPositionWS'),NormalWS=node('PixelNormalWS'),UV=node('TextureCoordinate'),Skin=data_tex('PodSkin'),Density=data_tex('PodFlux'),Shot=node('ScalarParameter',parameter_name='Shot',default_value=100.))
+  wire(custom((folder/'pod.hlsl').read_text(encoding='utf-8-sig'),inputs),'EMISSIVE_COLOR')
+  finish()
  cam=actor('Breaker')
  cc=cam.get_component_by_class(u.CameraComponent)
  pod=[animal(j) for j in range(3)]
@@ -103,6 +116,7 @@ try:
  cmd('r.MotionBlurQuality 0')
  cmd('r.DepthOfFieldQuality 0')
  order=list(dict.fromkeys([181,255,145,324,185,88,*range(81,384)]))
+ if proof:order=[145,255,324,181,105,365]
  queue=[i for i in order if not file(i).exists()]
  pose(181)
  last=None

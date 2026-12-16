@@ -125,31 +125,31 @@ def vertical(i,plates):
 def pipe(path,w,h):
  return sp.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s',f'{w}x{h}','-framerate','24','-i','-','-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-threads','4','-preset','fast','-crf','15','-an',str(path)],stdin=sp.PIPE)
 
-def encode():
+def encode(*,render=native_panels,work=root,names=('Any-Water-Orca-Pod-Stack','AnyWater-Hero-and-Parity')):
  from contextlib import ExitStack
- paths=[root/(s+'.mp4') for s in ('hero','replay','parity')]
+ paths=[work/(s+'.mp4') for s in ('hero','replay','parity')]
  with ExitStack() as contexts:
   writers=[contexts.enter_context(pipe(p,*size)) for p,size in zip(paths,[(W,H),(W,H),(1080,1920)])]
   for i in range(384):
-   plates=native_panels(i)
+   plates=render(i)
    imgs=hero(i,plates[1]),replay(i,plates),vertical(i,plates)
    for proc,img in zip(writers,imgs):proc.stdin.write(img.tobytes())
    if i in [37,145,181,184,255,324]:
     for name,img in zip(('hero','replay','stack'),imgs):
-     cv.imwrite(str(root/f'{name}{i:04d}.jpg'),img,[cv.IMWRITE_JPEG_QUALITY,97])
+     cv.imwrite(str(work/f'{name}{i:04d}.jpg'),img,[cv.IMWRITE_JPEG_QUALITY,97])
    if i%12==0:print('Edit',i,flush=True)
  assert all(p.returncode==0 for p in writers)
- joins=root/'clips.txt'
+ joins=work/'clips.txt'
  joins.write_text("file 'hero.mp4'\nfile 'replay.mp4'\n")
- for compare,name in [(True,'Any-Water-Orca-Pod-Stack'),(False,'AnyWater-Hero-and-Parity')]:
+ for compare,name in [(True,names[0]),(False,names[1])]:
   dest=out/(name+'.mp4')
   tmp=dest.with_suffix('.candidate.mp4')
   video=['-i',str(paths[-1])] if compare else ['-f','concat','-safe','0','-i',str(joins)]
   sp.run(['ffmpeg','-y','-v','error',*video,'-stream_loop','0' if compare else '1','-i',str(out/'orca/Encounter.wav'),'-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','256k','-movflags','+faststart',str(tmp)],check=True)
-  verify(tmp,compare)
+  verify(tmp,compare,work)
   tmp.replace(dest)
 
-def verify(path,compare):
+def verify(path,compare,work=root):
  if compare:check_movie(path)
  cap=cv.VideoCapture(str(path))
  size=(1080,1920) if compare else (W,H)
@@ -166,7 +166,7 @@ def verify(path,compare):
     assert diff.mean()>.015,('Frozen frame',i)
   if frame in (37,145,181,184,255,324):
    name='stack' if compare else 'hero' if i<384 else 'replay'
-   ref=read(root/f'{name}{frame:04}.jpg')
+   ref=read(work/f'{name}{frame:04}.jpg')
    assert cv.absdiff(small,cv.resize(ref,(180,162),interpolation=cv.INTER_AREA)).mean()<3,(i,name)
   prev=small
  assert not cap.read()[0]
