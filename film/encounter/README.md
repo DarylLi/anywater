@@ -1,5 +1,7 @@
 # Any Water · Encounter
 
+[Open the editable scenes](SCENES.md) or [download the v0.2.0 packages](https://github.com/apekshik/anywater/releases/tag/v0.2.0).
+
 ## AnyWater release cuts
 
 Each 32-second movie opens on the full Blender dive. At 16 seconds the same camera move plays in Unreal Engine, Blender and Three.js simultaneously. The square crop follows the lead orca. In widescreen the engine credits sit beside the three bands to leave room for the dorsal fin and wake.
@@ -62,7 +64,7 @@ python film/encounter/edit.py --orca
 python film/encounter/check.py --orca
 ```
 
-The clean shot is out/Any-Water-Orca-Skin-Encounter.mp4. The wipe reel is out/Any-Water-Orca-Skin-Release.mp4. Both use 24 fps at 1920 Ã— 1080. The silent WebGL preview is out/Orca-Skin.html and uses the adjacent sync folder. The sound, foreground air, end fades and comparison graphics are added to the movies in post.
+The clean shot is out/Any-Water-Orca-Skin-Encounter.mp4. The wipe reel is out/Any-Water-Orca-Skin-Release.mp4. Both use 24 fps at 1920 × 1080. The silent WebGL preview is out/Orca-Skin.html and uses the adjacent sync folder. The sound, foreground air, end fades and comparison graphics are added to the movies in post.
 
 The [Innerscene killer whale](https://www.innerscene.com/tools/library/3d-parts/killer-whale-orca-d98788fe) is a [CC0](https://creativecommons.org/publicdomain/zero/1.0/) model. The original file is orca.glb. The animation and shading are in orca.js. The three calls come from [Transient Killer Whale Vocalizations](https://www.nps.gov/glba/learn/nature/soundclips.htm), recorded in Glacier Bay by NPS / C. Gabriele. The edit slows three short hydrophone passages to 26%, 42% and 29% of their original speed, filters the upper harmonics, then pans them over the [recorded ocean](../recordings/README.md). The calls are deliberately lower than the original recordings. The isolated track is `out/orca/Orca-Calls.wav`.
 
@@ -85,7 +87,7 @@ python film/encounter/cycles_edit.py
 
 The first Blender command builds the project and renders 16-sample stills. The second reopens the saved scene and writes 5-sample 1080p animation plates. It resumes from existing JPEGs in `out/orca-skin/blender-frames`. Use a new or empty plate folder after making changes. Blender and file numbering differ by one. Blender frame 256 is `0255.png`.
 
-The final edit `out/Any-Water-Orca-Blender.mp4` uses the approved Blender crest plates for frames 0â€“80. The scene contains the underwater ocean, lights, drifting particles and animated animal. The edit adds the entry cloud, nearby bubbles, glow and field recordings. It checks the encoded opening against the saved Blender wave references, compares underwater frames to the Cycles plates and checks the audio stream against the Three.js orca film.
+The final edit `out/Any-Water-Orca-Blender.mp4` uses the approved Blender crest plates for frames 0–80. The scene contains the underwater ocean, lights, drifting particles and animated animal. The edit adds the entry cloud, nearby bubbles, glow and field recordings. It checks the encoded opening against the saved Blender wave references, compares underwater frames to the Cycles plates and checks the audio stream against the Three.js orca film.
 
 ## Earlier beluga cut
 

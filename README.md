@@ -1,14 +1,29 @@
-# Any Water
+# AnyWater
 
-A live Three.js ocean and a 20-second wave study in Unreal Engine, Blender and Three.js. The comparison uses one moving camera, so you can follow the same crest as the renderer changes.
+One ocean, three renderers. Follow a wave underwater and watch a pod of orcas pass the camera in **Unreal Engine, Blender and Three.js**.
 
-[![Unreal Engine and Blender at the same instant](media/wipe.jpg)](media/compare.mp4)
+[![An orca turns beneath a breaking wave, with refracted sunlight on its back. Watch the AnyWater film.](media/encounter.jpg)](https://youtube.com/shorts/p63khmeav7g)
 
-[Current comparison](media/compare.mp4) � [Original v0.1.0 widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Original vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
+**[Watch the film](https://youtube.com/shorts/p63khmeav7g)** · [Widescreen MP4](https://github.com/apekshik/anywater/releases/download/v0.2.0/AnyWater-16x9.mp4) · [Square MP4](https://github.com/apekshik/anywater/releases/download/v0.2.0/AnyWater-Square.mp4) · [How the three renders compare](film/encounter/SCENES.md#how-close-are-the-renders)
 
-The still and Compare viewer use the new standalone Unreal render. The original v0.1.0 downloads used four EasyWaterscape assets. See [the dependency history](NOTICES.md).
+## Open the orca scene
 
-## Try it locally
+Download one ZIP and extract it before opening the scene. Each ZIP includes the [original orca model](film/encounter/orca.glb). The animation, lighting and water live in the scene.
+
+| Download | Start here |
+| --- | --- |
+| [Three.js · 146 MB](https://github.com/apekshik/anywater/releases/download/v0.2.0/AnyWater-ThreeJS.zip) | Open `index.html` in desktop Chrome. Drag the timeline from the swell through the waterline to the close pass. |
+| [Blender 5.2 · 1.44 GB](https://github.com/apekshik/anywater/releases/download/v0.2.0/AnyWater-Blender.zip) | Open `AnyWater.blend` and render frame 146. Select **Lead** to edit the animated orca or inspect the ocean in the Shader Editor. |
+| [Unreal Engine 5.8 · 898 MB](https://github.com/apekshik/anywater/releases/download/v0.2.0/AnyWater-Unreal.zip) | Open `AnyWater.uproject`, then `AnyWaterUnder/LS_Under`. Lock the viewport to Camera Cuts and scrub to frame 255. |
+| [Animated orca · 35 MB](https://github.com/apekshik/anywater/releases/download/v0.2.0/Orca.blend) | Append **Object → Orca** from [Orca.blend](film/encounter/Orca.blend) for the in-place swim and packed 4K skin. No ocean cache needed. |
+| [Orca model · 3.3 MB](https://github.com/apekshik/anywater/releases/download/v0.2.0/orca.glb) | Import the original CC0 mesh into your own project. See [how the swim is animated](film/encounter/SCENES.md#change-the-swim). |
+
+The Blender and Unreal files contain the editable underwater shot. The browser scene includes the surface approach. The film plays the Blender version first, then shows all three together at **0:16**.
+
+[Scene guide and comparison](film/encounter/SCENES.md) · [Source and rebuild steps](film/encounter/README.md) · [Release files and checksums](https://github.com/apekshik/anywater/releases/tag/v0.2.0)
+
+## Explore the earlier wave studies
+
 
 Clone the repository or download its source ZIP and extract it. The live ocean, Dive and Compare open directly from disk in Chrome. They need no build or server.
 
@@ -22,6 +37,8 @@ Clone the repository or download its source ZIP and extract it. The live ocean, 
 The live ocean runs a four-cascade GPU simulation with a simpler analytic fallback. The matched replay needs floating-point render targets. It reads about 1 GB of recorded wave and spray data locally.
 
 For the matched underwater shot, see [the Unreal, Blender and Three.js dive](dive/README.md). See [the optical and motion references](REFERENCES.md) for the dive and the [Breakwater prototype](interactions/README.md) for wave impacts and boat buoyancy. Breakwater needs the recorded ocean field.
+
+[Watch the earlier surface comparison](media/compare.mp4) or browse the [original Drift release](https://github.com/apekshik/anywater/releases/tag/v0.1.0). The v0.1.0 films used four EasyWaterscape assets. The current scene uses a procedural grid and shaders. See the [dependency history](NOTICES.md).
 
 ## Use the water in a scene
 
