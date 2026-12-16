@@ -5,7 +5,7 @@ import unittest
 import cv2 as cv
 import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'dive'))
-from surface_check import check_alignment, KEYS, LAYERS, MINIMUM, scores, reference, require_pass
+from surface_check import check_alignment, check_panel, KEYS, LAYERS, MINIMUM, scores, reference, require_pass
 
 
 class SurfaceChecks(unittest.TestCase):
@@ -51,9 +51,19 @@ class SurfaceChecks(unittest.TestCase):
         frame=np.zeros((1920,1080,3),np.uint8)
         for j,n in enumerate(LAYERS):
             frame[640*j+210:640*j+552]=reference(n,0)[:,:,None]
+        frame[1280:]=frame[:640]
         self.assertFalse(check_alignment(frame,1))
+        frame[1280:]=0
+        self.assertTrue(any("Three.js" in e for e in check_alignment(frame,1)))
+        frame[1280:]=frame[:640]
         frame[640:1280]=0
         self.assertTrue(check_alignment(frame,1))
+
+    def test_web_uses_frozen_unreal_crops(self):
+        panel=np.zeros((640,1080,3),np.uint8)
+        panel[210:552]=reference('ue',0)[:,:,None]
+        self.assertFalse(check_panel(panel,'web',0))
+        self.assertTrue(check_panel(cv.GaussianBlur(panel,(0,0),3),'web',0))
 
     def test_gate_raises(self):
         with self.assertRaises(RuntimeError):

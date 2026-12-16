@@ -62,15 +62,18 @@ def project(i):
    if d>=4:alpha[max(0,py-int(.32*d)),px]=o
  return cv.GaussianBlur(alpha,(3,3),.65)[:,:,None]
 near=NearAir(poses,W,H)
-def panel(i,n,bubbles,stamps):
+def read_frame(i,n,w,h):
  file=src/n/(f'{i:04d}.'+('jpg' if n=='web' else 'png'))
- if n!='web' and poses[i]['depth']<=0:
-  file=src/'crest'/('ue16' if n=='ue' else n)/file.name
+ if poses[i]['depth']<=0:
+  file=src/'crest'/('ue16' if n=='ue' else n)/f'{i:04d}.png'
  p=cv.imread(str(file))
  if p is None:raise FileNotFoundError(file)
  if p.shape[1]*9!=p.shape[0]*16:raise ValueError(f'Incorrect aspect ratio in {file}')
- img=cv.resize(p,(W,H),interpolation=cv.INTER_AREA)
- if n=='web':return composite(img,stamps)[:,29:-29]
+ return cv.resize(p,(w,h),interpolation=cv.INTER_AREA)
+
+def panel(i,n,bubbles,stamps):
+ img=read_frame(i,n,W,H)
+ if n=='web' and poses[i]['depth']>0:return composite(img,stamps)[:,29:-29]
  depth=poses[i]['depth']
  t=i/24
  entry=smooth(3.15,3.36,t)*(1-smooth(3.43,4.24,t))
@@ -104,31 +107,53 @@ def stack(i):
  img=np.vstack([panel(i,key,bubbles,stamps) for key in ('ue','blender','web')])
  return (art+img*(1-alpha)+.5).astype('uint8')
 
-def encode():
- from surface_check import KEYS, check_alignment, check_frame, require_pass, check_movie
- from verify import check_video, check_track
+def web_movie():
+ w,h=1920,1080
+ near_full=NearAir(poses,w,h)
+ yy,xx=np.mgrid[:h,:w].astype('f')
+ vignette=(1-.32*(((xx+.5)/w-.5)**2+((yy+.5)/h-.5)**2))[:,:,None]
+ def web_frame(i):
+  p=read_frame(i,'web',w,h)
+  if poses[i]['depth']>0:return composite(p,near_full.frame(i))
+  rgb=p*vignette
+  entry=smooth(3.15,3.36,i/24)
+  if entry:
+   rgb=cv.GaussianBlur(rgb,(0,0),entry*4*h/H+.01)
+   rgb+=(np.array([162.,153.,111.],'f')-rgb)*(.59*entry)
+  return np.clip(rgb,0,255).astype('uint8')
+ return web_frame
+
+def encode(solo=False):
+ from surface_check import KEYS, check_alignment, check_frame, check_panel, require_pass, check_movie
+ from verify import check_video, check_track, check_web_track
  check_track()
+ check_web_track()
+ render=web_movie() if solo else stack
+ w,h=(1920,1080) if solo else (1080,1920)
  for i in KEYS:
-  require_pass(check_frame(stack(i),i))
- path=out/'Any-Water-Dive-Crests.mp4'
+  if solo:
+   small=cv.resize(render(i),(W,H),interpolation=cv.INTER_AREA)
+   require_pass(check_panel(small[:,29:-29],'web',i))
+  else:require_pass(check_frame(render(i),i))
+ path=out/('Any-Water-Dive-Three.mp4' if solo else 'Any-Water-Dive-Matched.mp4')
  candidate=path.with_suffix('.candidate.mp4')
- settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1080x1920','-framerate','24','-i','-','-i',str(out/'dive/sound.wav'),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','192k','-movflags','+faststart',str(candidate)]
+ settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s',f'{w}x{h}','-framerate','24','-i','-','-i',str(out/'dive/sound.wav'),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','192k','-movflags','+faststart',str(candidate)]
  with sp.Popen(settings,stdin=sp.PIPE) as proc:
   for i in range(288):
-   frame=stack(i)
-   require_pass(check_alignment(frame,i))
+   frame=render(i)
+   if not solo:require_pass(check_alignment(frame,i))
    proc.stdin.write(frame.tobytes())
    if i%48==0:print('FRAME',i,flush=True)
  if proc.returncode:
   raise RuntimeError(f'ffmpeg returned {proc.returncode}')
- check_movie(candidate)
- check_video(candidate,1080,1920,3)
+ check_movie(candidate,solo=solo)
+ check_video(candidate,w,h,1 if solo else 3)
  candidate.replace(path)
  print('Saved',path)
 
 if __name__=='__main__':
  if '--proof' in sys.argv:
   frames=[cv.resize(stack(i),(324,576),interpolation=cv.INTER_AREA) for i in (0,70,94,159)]
-  cv.imwrite(str(src/'crest/proof.jpg'),np.hstack(frames),[cv.IMWRITE_JPEG_QUALITY,95])
+  cv.imwrite(str(src/'crest/trio-proof.jpg'),np.hstack(frames),[cv.IMWRITE_JPEG_QUALITY,95])
  else:
-  encode()
+  encode('--three' in sys.argv)

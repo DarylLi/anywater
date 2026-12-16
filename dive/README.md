@@ -4,9 +4,9 @@ The 12-second camera move starts above a wind sea, crosses the surface between f
 
 ## What the comparison measures
 
-The opening uses the Drift surface in Blender and Unreal. Its three wave bands, nonlinear crest lift, foam history and ballistic spray stay together. Both cameras follow the original ride, then widen and lower into a rising wave. The Three.js panel keeps its live FFT opening. The opening compares two native renders of the same breaker with a different browser simulation.
+All three renderers follow the Drift camera as it widens and lowers into a rising wave. Blender evaluates its three ocean bands and nonlinear crest lift. Three.js and Unreal use Blender's recorded displacement, normals, foam history and spray launches on the near patch. Both transition to the same 35 analytical waves at range. Three.js translates the procedural ripple, foam, light and sky functions from the Unreal materials into GLSL and adds fine foam breakup in the moving surface coordinates. It shades the geometry in WebGL without using rendered imagery from either native engine. The lighting response, filtering and distant geometry still differ.
 
-At frame 81 the native edit switches to the underwater dive renders behind the lens blur. All three panels then use the same four Three.js FFT cascades, camera poses and sky. This is a cut between two simulations. The native camera angles and field of view approach the dive lens at entry. The world positions and wave phases differ at the cut.
+At frame 81 the edit switches to the underwater dive renders behind the lens blur. All three panels then use the same four Three.js FFT cascades, camera poses and sky. This is a cut between two simulations. The camera angles and field of view approach the dive lens at entry. The world positions and wave phases differ at the cut.
 
 Cycles uses an animated point cache below the surface. Unreal uses a displaced grid, texture atlases and a two-sided HLSL material. The compositor projects the original distant bubble paths into the native panels. It adds a foreground pass to all three panels using independent rising bubbles in world space, each panel's own refracted background, motion blur and defocus. The foreground pass is a compositing effect and is absent from the individual scenes and live browser demo.
 
@@ -32,19 +32,24 @@ Run unreal/dive.py via Execute Python Script in a fresh editor project. It build
 
 For the native opening, use Drift-Matched.blend or rebuild out/Drift.blend as described in the build guide. The Drift level requires the matching baked fields and recorded spray. In a dedicated offscreen UE editor with **L_Drift** open, run **unreal/crests_capture.py**. It captures the first 81 frames to out/submerge/crest/ue16, skips existing images, then quits that editor. Run the following from the repository root. The Blender script saves the camera move in out/submerge/crest/Dive-Crests.blend and captures the same 81 frames to the blender subfolder. Its output PNG numbers start at zero. Use a fresh output directory when changing scenes or cameras.
 
+For the Three.js opening, use out/sync from the [matched replay](../BUILD.md) or generate it with web/pack_match.py after a full bake. The viewer uses drops.js and frames 0–80. Build it after dive/export.cjs supplies the lens trajectory. Open out/Dive-Matched.html locally with the sync folder beside it. The optional --zip flag packages only the data for this shot. The smaller Dive.html continues to run without the recorded data.
+
 ```sh
+python web/make_crests.py --zip
+node web/crests.cjs all
 blender -b dist/Drift-Matched.blend --python-exit-code 1 -P dive/crests_blender.py -- --optix
 npm run film:titles
 python dive/stack.py --proof
 python dive/stack.py
+python dive/stack.py --three
 python dive/verify.py
 ```
 
-The vertical movie is out/Any-Water-Dive-Crests.mp4. Each 1080 × 640 panel uses the same centred crop. The older Dive-Stack file is left alone.
+The vertical movie is out/Any-Water-Dive-Matched.mp4. The Three.js film is out/Any-Water-Dive-Three.mp4 in 1920 × 1080. Each 1080 × 640 panel uses the same centred crop. The older Dive-Stack file is left alone.
 
 ## Preventing surface regressions
 
-The encoder checks fixed [reference crops](../verification/crests) before encoding and again on decoded video. It compares the two native panels throughout the opening until the entry blur. It checks all 288 frames for motion and verifies the crossing, format and audio. A failed check leaves any previous finished film in place. To inspect another candidate and test the checker itself, run the following.
+The encoder checks fixed [reference crops](../verification/crests) before encoding and again on decoded video. It verifies all 81 web camera transforms and lens angles, compares the three panels until the entry blur and tests the Three.js ridges against the original Unreal crops. It checks all 288 frames for motion and verifies the crossing, format and audio. A failed check leaves any previous finished film in place. To inspect another candidate and test the checker itself, run the following.
 
 ```sh
 python dive/surface_check.py path/to/candidate.mp4

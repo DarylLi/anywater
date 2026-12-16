@@ -32,11 +32,30 @@ def check_video(path,w,h,panels):
  print(path.name,'minimum mean absolute change',np.min(deltas,axis=0),'largest jump',np.argmax(deltas,axis=0)+1)
  assert np.min(deltas)>.05
 
+def check_web_track():
+ from crests import surface_track
+ expected=surface_track(out.parent)
+ logged=json.loads((out/'submerge/crest/web/poses.json').read_text())
+ if len(logged)!=len(expected):raise ValueError('Incomplete web camera log')
+ for i,(entry,(x,y,z,heading,down,bank,lens)) in enumerate(zip(logged,expected)):
+  yaw,pitch,roll=-np.radians([heading,down,bank])
+  a,b,c=np.cos([yaw,pitch,roll])
+  d,e,f=np.sin([yaw,pitch,roll])
+  rot=np.array([[a,0,d],[0,1,0],[-d,0,a]])@np.array([[1,0,0],[0,b,-e],[0,e,b]])@np.array([[c,-f,0],[f,c,0],[0,0,1]])
+  m=np.array(entry['matrix']).reshape(4,4).T
+  if not np.allclose(m[:3,:3],rot,atol=1e-7) or not np.allclose(m[:3,3],[x-11,z,-y],atol=1e-7):
+   raise ValueError(f'Web pose mismatch frame {i}')
+  if abs(entry['fov']-np.degrees(2*np.arctan(18/lens/(16/9))))>1e-6:
+   raise ValueError(f'Web FOV mismatch frame {i}')
+ print('Web poses and field of view matched for',len(expected),'frames')
+
 if __name__=='__main__':
  from surface_check import check_movie
  check_track()
- path=out/'Any-Water-Dive-Crests.mp4'
+ check_web_track()
+ path=out/'Any-Water-Dive-Matched.mp4'
  check_movie(path)
  check_video(path,1080,1920,3)
- single=out/'Any-Water-Dive-II.mp4'
- check_video(single if single.exists() else out/'Any-Water-Dive.mp4',1920,1080,1)
+ single=out/'Any-Water-Dive-Three.mp4'
+ check_movie(single,solo=True)
+ check_video(single,1920,1080,1)

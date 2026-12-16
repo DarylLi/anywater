@@ -79,22 +79,33 @@ def check_alignment(frame,i):
         gray = cv.cvtColor(panel[145:588],cv.COLOR_BGR2GRAY)
         small = cv.resize(gray,(80,32),interpolation=cv.INTER_AREA)
         return cv.GaussianBlur(small.astype('f'),(5,5),1)
-    score = corr(thumbnail(frame[:640]),thumbnail(frame[640:1280]))
-    if score < .58:
-        return [f'Unreal / Blender surface mismatch frame {i}, correlation {score:.3f}']
-    return []
+    ue=thumbnail(frame[:640])
+    errors=[]
+    for engine,y,floor in [('Blender',640,.58),('Three.js',1280,.94)]:
+        score=corr(ue,thumbnail(frame[y:y+640]))
+        if score<floor:
+            errors.append(f'Unreal / {engine} surface mismatch frame {i}, correlation {score:.3f}')
+    return errors
+
+
+def check_panel(panel,engine,i):
+    # The browser shares the Unreal surface math. Keep a single fixed
+    # baseline for both so a new web render cannot approve its own changes.
+    ref=reference('ue' if engine=='web' else engine,i)
+    metrics=scores(ref,region(panel,i),i)
+    errors=[]
+    for name,score in metrics.items():
+        if not np.isfinite(score) or score<MINIMUM[name]:
+            errors.append(f'{engine} frame {i} {name} {score:.3f} < {MINIMUM[name]}')
+    return errors
 
 
 def check_frame(frame,i):
     if frame.shape != (1920,1080,3):
         raise ValueError('Expected a 1080 x 1920 stack')
     errors = []
-    for j,engine in enumerate(LAYERS):
-        panel = frame[j*640:(j+1)*640]
-        metrics = scores(reference(engine,i),region(panel,i),i)
-        for name,score in metrics.items():
-            if not np.isfinite(score) or score < MINIMUM[name]:
-                errors.append(f'{engine} frame {i} {name} {score:.3f} < {MINIMUM[name]}')
+    for j,engine in enumerate((*LAYERS,'web')):
+        errors.extend(check_panel(frame[j*640:(j+1)*640],engine,i))
     return errors
 
 
@@ -103,7 +114,7 @@ def require_pass(errors):
         raise RuntimeError('Surface regression, review the render before release\n'+'\n'.join(errors))
 
 
-def check_movie(path):
+def check_movie(path,solo=False):
     reader = cv.VideoCapture(str(path))
     errors = []
     try:
@@ -111,6 +122,11 @@ def check_movie(path):
             ok,frame = reader.read()
             if not ok:
                 raise RuntimeError(f'Missing video frame {i} in {path}')
+            if solo:
+                if i in KEYS:
+                    panel=cv.resize(frame,(1138,640),interpolation=cv.INTER_AREA)[:,29:-29]
+                    errors.extend(check_panel(panel,'web',i))
+                continue
             errors.extend(check_alignment(frame,i))
             if i in KEYS:
                 errors.extend(check_frame(frame,i))
@@ -121,4 +137,4 @@ def check_movie(path):
 
 
 if __name__=='__main__':
-    check_movie(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'out/Any-Water-Dive-Crests.mp4')
+    check_movie(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'out/Any-Water-Dive-Matched.mp4')
