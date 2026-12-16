@@ -2,28 +2,43 @@
 The optical pass uses only independent bubble particles, lens and display transforms.
 """
 import cv2 as cv,numpy as np,time,sys
-from pod_stack import out,root as pod,stack,air,track,finish,smooth,read
+from pod_stack import out,root as pod,stack,air,near_full,track,finish,smooth,read
 from pod_story import vertical,encode,surface
 root=out/'underface'
 names=('AnyWater-Underside-Stack','AnyWater-Underside-Hero')
-W,H=1138,640
 # The old pod was projected with a 20.6/18 lens. Reproject only the masks
 # and sub-surface particles. These are not lighting or surface colour.
-y,x=np.mgrid[:H,:W].astype('f')
-x=(x+.5)/W-.5
-y=(y+.5)/H-.5
-r=1+.55*(x*x+y*y-.36)
-u,v=x*r,y*r
+def lens_grid(width,height):
+ y,x=np.mgrid[:height,:width].astype('f')
+ x=(x+.5)/width-.5
+ y=(y+.5)/height-.5
+ r=1+.55*(x*x+y*y-.36)
+ u,v=x*r,y*r
+ return u,v,(1-1.02*(u*u+v*v))[:,:,None]
+
+W,H=1138,640
+u,v,vig=lens_grid(W,H)
+
+def use_full_hd():
+ global W,H,u,v,vig,air
+ W,H=1920,1080
+ u,v,vig=lens_grid(W,H)
+ air=near_full
+
 def sample(im,mag=1):
  h,w=im.shape[:2]
  return cv.remap(im,(.5+u*mag)*w-.5,(.5+v*mag)*h-.5,cv.INTER_LINEAR,borderMode=cv.BORDER_REPLICATE if mag==1 else cv.BORDER_CONSTANT)
-vig=(1-1.02*(u*u+v*v))[:,:,None]
 def optics(i):
- held=sample(read(pod/f'cache/hold{i:04}.png'),20.6/18).astype('f')/255.
- mask=cv.GaussianBlur(held[:,:,2],(0,0),8.2)[:,:,None]
- body=cv.GaussianBlur(np.maximum(held[:,:,0],held[:,:,1]),(0,0),1.35)[:,:,None]
- plume=sample(read(root/f'sim/air{i}.jpg'),20.6/18)
- plume=cv.GaussianBlur(plume,(0,0),.7).astype('f')*(1-body)*(1-mask)
+ if W==1920:
+  cache=out/'release-work/optics'
+  held=sample(read(cache/f'hold{i}.png')).astype('f')/255.
+  plume=sample(read(cache/f'air{i}.png'))
+ else:
+  held=sample(read(pod/f'cache/hold{i:04}.png'),20.6/18).astype('f')/255.
+  plume=sample(read(root/f'sim/air{i}.jpg'),20.6/18)
+ mask=cv.GaussianBlur(held[:,:,2],(0,0),8.2*H/640)[:,:,None]
+ body=cv.GaussianBlur(np.maximum(held[:,:,0],held[:,:,1]),(0,0),1.35*H/640)[:,:,None]
+ plume=cv.GaussianBlur(plume,(0,0),.75 if W==1920 else .7).astype('f')*(1-body)*(1-mask)
  cloud=stack.project(i) if i<190 else None
  if cloud is not None:cloud=sample(cloud)[:,:,None]*(1-smooth(6,7.9,i/24))
  # Project the refracted sun into the current camera.
@@ -34,8 +49,9 @@ def optics(i):
 
 def lens(i,p,blender,common):
  mask,body,plume,cloud,uv=common
- # Downsample from HD with an area filter before resampling for barrel distortion.
- rgb=sample(cv.resize(p,(W,H),interpolation=cv.INTER_AREA)).astype('f')
+ # For delivery sample the original full-size plates directly.
+ if p.shape[:2]!=(H,W):p=cv.resize(p,(W,H),interpolation=cv.INTER_AREA)
+ rgb=sample(p).astype('f')
  if mask.max()>.01:
   soft=cv.GaussianBlur(cv.resize(rgb,(384,216),interpolation=cv.INTER_AREA),(0,0),3.6 if blender else 4.7,sigmaY=3.)
   rgb+=(cv.resize(soft,(W,H))-rgb)*np.minimum(mask*4.,1.)
@@ -61,7 +77,7 @@ def lens(i,p,blender,common):
  rgb*=np.array([1.06,1.105,.825],'f')
  entry=1-smooth(3.43,4.24,i/24)
  if entry:
-  rgb=cv.GaussianBlur(rgb,(0,0),entry*4+.01)
+  rgb=cv.GaussianBlur(rgb,(0,0),entry*4*H/640+.01)
   rgb+=(np.array([158.,150.,102.],'f')+halo*.14-rgb)*(.54*entry)
  return np.clip(rgb*vig,0,255).astype('uint8')
 
@@ -80,7 +96,7 @@ def render(i):
  sources=[read(ue),read(blender),read(pod/f'frames/{i:04}.jpg')]
  if not proof:assert all(s.shape==(1080,1920,3) for s in sources)
  imgs=[lens(i,sources[k],k==1,common) for k in range(2)]
- imgs.append(cv.resize(sources[2],(W,H),interpolation=cv.INTER_AREA))
+ imgs.append(sources[2] if sources[2].shape[:2]==(H,W) else cv.resize(sources[2],(W,H),interpolation=cv.INTER_AREA))
  return [finish(i,p,stamps) for p in imgs]
 
 if __name__=='__main__':

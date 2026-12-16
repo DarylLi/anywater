@@ -1,8 +1,33 @@
 // Export the shot's simulation fields only. No rendered surface or animal pixels.
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright')
-const root=path.resolve(__dirname,'../../out'),dir=path.join(root,'underface','sim')
+const release=process.argv.includes('--release')
+const root=path.resolve(__dirname,'../../out'),dir=release?path.join(root,'release-work','optics'):path.join(root,'underface','sim')
 fs.mkdirSync(dir,{recursive:true})
-const hook=`
+const hook=release?`
+// Regenerate the particle plate and optical masks across the full 18 mm lens.
+const matte=new T.Scene()
+mist.setSize(1920,1080)
+for(const [j,o] of [whale,partner,closeAnimal].entries()){
+ matte.add(o)
+ for(const mesh of o.children){
+  mesh.material.fragmentShader='void main(){gl_FragColor=vec4('+['0.,0.,1.','0.,1.,0.','1.,0.,0.'][j]+',1.);}'
+  mesh.material.needsUpdate=true
+ }
+}
+window.readOcean=async i=>{
+ draw(i/24)
+ foreground(i/24)
+ closeAnimal.visible=i>=120&&i<=236
+ r.setRenderTarget(mist)
+ r.setClearColor(0,1)
+ r.render(foamCloud,cam)
+ const air=pixels(mist,true)
+ r.render(matte,cam)
+ const mask=pixels(mist,true)
+ r.setRenderTarget(null)
+ return [air,cam.position.toArray(),U.uTime.value,mask]
+}
+`:`
 window.readOcean=async i=>{
  draw(i/24)
  const parts=[]
@@ -35,6 +60,7 @@ window.readOcean=async i=>{
 }
 `
 const source=fs.readFileSync(path.join(root,'Orca-Pod.html'),'utf8')
+ .replace("flip?'image/jpeg':'image/png'",release?"'image/png'":"flip?'image/jpeg':'image/png'")
  .replace('follow(sec);renderIrradiance();','follow(sec);')
  .replace('  expose()','  cam.updateMatrixWorld()')
  .replace('window.diveFrame=',hook+'window.diveFrame=')
@@ -42,7 +68,7 @@ const track=JSON.parse(fs.readFileSync(path.join(root,'orca-pod/frames/track.jso
 ;(async()=>{
  const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=d3d11']})
  try{
-  const p=await b.newPage({viewport:{width:960,height:540}})
+  const p=await b.newPage({viewport:release?{width:1920,height:1080}:{width:960,height:540}})
   p.on('pageerror',e=>console.error(e.message.slice(0,260)))
   await p.route('http://localhost/**',async route=>{
    if(route.request().url()==='http://localhost/sync/drops.js')return route.fulfill({path:path.join(root,'sync/drops.js')})
@@ -55,9 +81,10 @@ const track=JSON.parse(fs.readFileSync(path.join(root,'orca-pod/frames/track.jso
   })
   await p.goto('http://localhost/?capture')
   for(let i=81;i<384;i++){
-   const [air,eye,t]=await p.evaluate(i=>window.readOcean(i),i)
+   const [air,eye,t,mask]=await p.evaluate(i=>window.readOcean(i),i)
    if(Math.max(...eye.map((v,j)=>Math.abs(track[i].eye[j]-v)))>.002||Math.abs(t-64.1-i*.78/24)>.001)throw Error('Camera or wave phase mismatch at '+i)
-   fs.writeFileSync(path.join(dir,'air'+i+'.jpg'),Buffer.from(air,'base64'))
+   fs.writeFileSync(path.join(dir,'air'+i+(release?'.png':'.jpg')),Buffer.from(air,'base64'))
+   if(release)fs.writeFileSync(path.join(dir,'hold'+i+'.png'),Buffer.from(mask,'base64'))
    if(i%36===0)console.log(i,t)
   }
  }finally{await b.close()}

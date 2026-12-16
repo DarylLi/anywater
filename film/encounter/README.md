@@ -1,5 +1,19 @@
 # Any Water · Encounter
 
+## AnyWater release cuts
+
+Each 32-second movie opens on the full Blender dive. At 16 seconds the same camera move plays in Unreal Engine, Blender and Three.js simultaneously. The square crop follows the lead orca. In widescreen the engine credits sit beside the three bands to leave room for the dorsal fin and wake.
+
+Build the [HD source plates](Underside.md) first, including the pod artwork, crest sequence and `out/orca/Encounter.wav`. Run from the project root with Chrome, Playwright, Python, NumPy, OpenCV, FFmpeg and ffprobe available.
+
+```sh
+node film/encounter/ceiling_export.cjs --release
+python film/encounter/release_cut.py --proof 37 145 184 255
+python film/encounter/release_cut.py
+```
+
+The first command regenerates the 18 mm masks and bubbles in `out/release-work/optics`. The optional proofs show the hero and comparison side by side in `out/release-work`. The final command encodes both formats from the original plates, checks every decoded frame against a reduced reference and checks motion in each panel. The two H.264 MP4s and matching JPEG covers go into `out/AnyWater-Final`. Use `--mux` to rebuild from the four encoded segments or `--deliver` to repeat verification and copy the finished files.
+
 ## [Underwater surface shaders and matched HD renders](Underside.md)
 
 The latest comparison uses the same FFT phase, moving reflections, breaking foam and depth-dependent light in all three engines.
