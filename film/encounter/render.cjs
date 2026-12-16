@@ -1,14 +1,15 @@
 // Build a separate viewer and render real WebGL frames. Keep Dive.html intact.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
-const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,'beluga')
+const orca=process.argv.includes('--orca'),species=orca?'orca':'beluga',viewer=orca?'Orca.html':'Encounter.html'
+const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,species)
 const read=p=>fs.readFileSync(p,'utf8'),put=(p,s)=>fs.writeFileSync(p,s)
-const setup="const asset='"+fs.readFileSync(path.join(__dirname,'beluga.glb')).toString('base64')+"'\n"+read(path.join(__dirname,'swim.js'))
-const movie=read(path.join(out,'Dive-Matched.html')).replace('function draw(sec){',setup+'\nfunction draw(sec){')
+const setup="const asset='"+fs.readFileSync(path.join(__dirname,species+'.glb')).toString('base64')+"'\n"+read(path.join(__dirname,orca?'orca.js':'swim.js'))
+const movie=read(path.join(out,'Dive-Matched.html')).replace('function draw(sec){',setup.replace('window.belugaReady','window.animalReady')+'\nfunction draw(sec){')
  .replace('r.setRenderTarget(focus);r.render(gather,flat)','follow(sec);r.setRenderTarget(focus);r.render(gather,flat)')
- .replace('duration=12','duration=16').replace('max="12"','max="16"').replace('DRIFT / DIVE','ENCOUNTER')
-if(!movie.includes('follow(sec)')||!movie.includes('window.belugaReady'))throw Error('Unexpected dive template')
-const url=pathToFileURL(path.join(out,'Encounter.html')).href
-put(path.join(out,'Encounter.html'),movie)
+ .replace('duration=12','duration=16').replace('max="12"','max="16"').replace('DRIFT / DIVE',orca?'ORCA':'ENCOUNTER')
+if(!movie.includes('follow(sec)')||!movie.includes('window.animalReady'))throw Error('Unexpected dive template')
+const url=pathToFileURL(path.join(out,viewer)).href
+put(path.join(out,viewer),movie)
 const all=process.argv.includes('all')
 const dir=path.join(dst,all?'frames':'proof')
 fs.mkdirSync(dir,{recursive:true})
@@ -20,7 +21,7 @@ fs.mkdirSync(dir,{recursive:true})
  p.on('pageerror',e=>errors.push(e.message))
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  await p.goto(url+'?capture')
- await p.evaluate(()=>window.belugaReady)
+ await p.evaluate(()=>window.animalReady)
  const track=JSON.parse(read(path.join(out,'submerge/track.json'))).slice(0,81)
  const list=all?Array.from({length:303},(_,j)=>81+j):[88,127,152,166,187,210,233,258,286,308,334,359,383]
  for(const i of list){

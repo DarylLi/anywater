@@ -6,7 +6,10 @@ from PIL import Image,ImageFont,ImageDraw
 here=Path(__file__).resolve().parent
 base=here.parents[1]
 out=base/'out'
-src=out/'beluga'
+orca='--orca' in sys.argv
+prefix='Orca-' if orca else ''
+states=out/'beluga'
+src=out/('orca' if orca else 'beluga')
 sys.path.insert(0,str(base/'dive'))
 from near_air import NearAir,composite,smooth
 cv.setNumThreads(4)
@@ -103,7 +106,7 @@ def reel(f,clean):
  def plate(j,alpha=1.):
   if j<3:
    name=['Harbor','Windsea','Squall'][j]
-   p=read(src/name/f'{f:04}.jpg')
+   p=read(states/name/f'{f:04}.jpg')
    p=np.clip((p.astype('f')-10.)*np.array([1.11,1.045,.956],'f')*vignette,0,255).astype('uint8')
    art=typeblock(name,j+1)
    alpha*=fade((f-5)/10)
@@ -132,7 +135,7 @@ def pair(f):
  return reel(f,clean),clean
 
 def encoder(name):
- return sp.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1920x1080','-framerate','24','-i','-','-i',str(src/(name+'.wav')),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-threads','9','-preset','fast','-crf','15','-c:a','aac','-b:a','256k','-movflags','+faststart',str(out/f'Any-Water-{name}.mp4')],stdin=sp.PIPE)
+ return sp.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1920x1080','-framerate','24','-i','-','-i',str(src/(name+'.wav')),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-threads','9','-preset','fast','-crf','15','-c:a','aac','-b:a','256k','-movflags','+faststart',str(out/f'Any-Water-{prefix}{name}.mp4')],stdin=sp.PIPE)
 
 if __name__=='__main__':
  if '--proof' in sys.argv:
