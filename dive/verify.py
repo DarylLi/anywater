@@ -50,12 +50,18 @@ def check_web_track():
  print('Web poses and field of view matched for',len(expected),'frames')
 
 if __name__=='__main__':
+ import sys
+ sys.path.insert(0,str(out.parent/'film'))
+ from field_audio import mix_dive, check_audio
  from surface_check import check_movie
+ sound=mix_dive()
  check_track()
  check_web_track()
- path=out/'Any-Water-Dive-Matched.mp4'
+ path=out/'Any-Water-Dive-Matched-Field.mp4'
+ check_audio(path,sound)
  check_movie(path)
  check_video(path,1080,1920,3)
- single=out/'Any-Water-Dive-Three.mp4'
+ single=out/'Any-Water-Dive-Three-Field.mp4'
+ check_audio(single,sound)
  check_movie(single,solo=True)
  check_video(single,1920,1080,1)

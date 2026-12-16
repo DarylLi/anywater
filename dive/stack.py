@@ -126,8 +126,11 @@ def web_movie():
 def encode(solo=False):
  from surface_check import KEYS, check_alignment, check_frame, check_panel, require_pass, check_movie
  from verify import check_video, check_track, check_web_track
+ sys.path.insert(0,str(base/'film'))
+ from field_audio import mix_dive, check_audio
  check_track()
  check_web_track()
+ sound=mix_dive()
  render=web_movie() if solo else stack
  w,h=(1920,1080) if solo else (1080,1920)
  for i in KEYS:
@@ -135,9 +138,9 @@ def encode(solo=False):
    small=cv.resize(render(i),(W,H),interpolation=cv.INTER_AREA)
    require_pass(check_panel(small[:,29:-29],'web',i))
   else:require_pass(check_frame(render(i),i))
- path=out/('Any-Water-Dive-Three.mp4' if solo else 'Any-Water-Dive-Matched.mp4')
+ path=out/('Any-Water-Dive-Three-Field.mp4' if solo else 'Any-Water-Dive-Matched-Field.mp4')
  candidate=path.with_suffix('.candidate.mp4')
- settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s',f'{w}x{h}','-framerate','24','-i','-','-i',str(out/'dive/sound.wav'),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','192k','-movflags','+faststart',str(candidate)]
+ settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s',f'{w}x{h}','-framerate','24','-i','-','-i',str(sound),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','256k','-movflags','+faststart',str(candidate)]
  with sp.Popen(settings,stdin=sp.PIPE) as proc:
   for i in range(288):
    frame=render(i)
@@ -146,6 +149,7 @@ def encode(solo=False):
    if i%48==0:print('FRAME',i,flush=True)
  if proc.returncode:
   raise RuntimeError(f'ffmpeg returned {proc.returncode}')
+ check_audio(candidate,sound)
  check_movie(candidate,solo=solo)
  check_video(candidate,w,h,1 if solo else 3)
  candidate.replace(path)

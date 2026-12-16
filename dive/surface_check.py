@@ -137,4 +137,4 @@ def check_movie(path,solo=False):
 
 
 if __name__=='__main__':
-    check_movie(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'out/Any-Water-Dive-Matched.mp4')
+    check_movie(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'out/Any-Water-Dive-Matched-Field.mp4')

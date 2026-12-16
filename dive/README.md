@@ -45,7 +45,11 @@ python dive/stack.py --three
 python dive/verify.py
 ```
 
-The vertical movie is out/Any-Water-Dive-Matched.mp4. The Three.js film is out/Any-Water-Dive-Three.mp4 in 1920 × 1080. Each 1080 × 640 panel uses the same centred crop. The older Dive-Stack file is left alone.
+The vertical movie is out/Any-Water-Dive-Matched-Field.mp4. The Three.js film is out/Any-Water-Dive-Three-Field.mp4 in 1920 × 1080. Each 1080 × 640 panel uses the same centred crop. The older Dive-Stack file is left alone.
+
+## Recorded sound
+
+Both movies use [three CC0 field recordings](../film/recordings/README.md) timed to the crossing in out/dive/depths.json. To rebuild just the stereo mix, run `python film/field_audio.py`. The result is out/dive/ocean-field.wav. To replace the soundtrack in an earlier pair of Matched and Three exports, run `python film/field_audio.py --remux`. It copies the video packets and checks their hashes against the source. The new files carry the -Field suffix. The verification compares both audio channels against the mix in three separate windows covering the surface, plunge and underwater tail.
 
 ## Preventing surface regressions
 
