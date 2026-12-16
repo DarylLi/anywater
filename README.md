@@ -6,6 +6,8 @@ A live Three.js ocean and a 20-second wave study in Unreal Engine, Blender and T
 
 [Download the widescreen film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-X.mp4) · [Vertical film](https://github.com/apekshik/anywater/releases/download/v0.1.0/Any-Water-Matched.mp4) · [All downloads](https://github.com/apekshik/anywater/releases/tag/v0.1.0)
 
+The films, still and Compare viewer show the original v0.1.0 Unreal render, which used four EasyWaterscape assets. The current Unreal scripts generate their own water grid, ripples, foam pattern and cloud noise. See [the dependency history](NOTICES.md).
+
 ## Try it locally
 
 Clone the repository or download its source ZIP and extract it. The two main demos open directly from disk in Chrome. Neither requires a build or a server.
@@ -22,7 +24,7 @@ The live ocean runs a four-cascade GPU simulation with a simpler analytic fallba
 
 **Blender 5.2** · Open [Drift-Matched.blend](https://github.com/apekshik/anywater/releases/download/v0.1.0/Drift-Matched.blend) for the cinematic shot. For a reusable surface, download [Harbor](https://github.com/apekshik/anywater/releases/download/v0.1.0/Harbor.blend), [Windsea](https://github.com/apekshik/anywater/releases/download/v0.1.0/Windsea.blend) or [Squall](https://github.com/apekshik/anywater/releases/download/v0.1.0/Squall.blend) and use **File → Append → Collection**. Keep the water and spray together.
 
-**Unreal Engine 5.8** · The [Unreal scripts](unreal/) generate materials and maps in a project with the Python Editor Script Plugin and EasyWaterscape installed. Third-party Fab content is excluded. See the [build guide](BUILD.md#unreal-engine).
+**Unreal Engine 5.8** · The [Unreal scripts](unreal/) build the live ocean in a blank project using built-in editor plugins. The optional matched shot also reads the Blender simulation bake. See the [build guide](BUILD.md#unreal-engine).
 
 **Three.js** · Edit [profiles.json](profiles.json), [the live shader](web/fft.js) or [the replay](web/sync.js). The build regenerates the standalone HTML files.
 

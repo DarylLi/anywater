@@ -41,9 +41,13 @@ blender -b out/Drift.blend -o //frames/#### -F PNG -a
 
 ## Unreal Engine
 
-In a separate UE 5.8 project, enable Python Editor Script Plugin and Editor Scripting Utilities. Install EasyWaterscape under `/Game/EasyWaterscape`. The scripts reference its mesh tile, swell normals, foam and sea-current textures.
+Start with a blank UE 5.8 project. Enable **Python Editor Script Plugin**, **Editor Scripting Utilities** and **Geometry Script**, then restart the editor. All three ship with the engine. The live presets need no imported textures, baked simulation or Fab content.
 
-Run **unreal/presets.py** via Execute Python Script from an empty level. It builds the live surface, spray, sky, paired instance presets and L_AnyWater under `/Game/AnyWaterStudy`. Switch the OS Wind sea and OS Spindrift material instances as a pair. Rerunning the script rebuilds the generated materials in this folder. Use a project where those names are available.
+Run **unreal/presets.py** via Execute Python Script from an empty level. It builds the live surface, spray, sky, paired instance presets and L_AnyWater under `/Game/AnyWaterCore`. Switch the OS Wind sea and OS Spindrift material instances as a pair. Rerunning the script rebuilds the generated materials in this folder. Use a project where those names are available.
+
+[control.py](unreal/control.py) creates a one-metre grid with 256 cells per side. Each instance spans 18 metres. [detail.hlsl](unreal/detail.hlsl) supplies the surface slopes, foam breakup and cloud layers for both maps. The editor embeds that shader code in each material when you build it. Existing maps in the older AnyWaterStudy folder keep their original dependencies.
+
+After saving either map, run **unreal/check_dependencies.py** via Execute Python Script to audit the saved packages. Look for `AW_CHECK_OK` in the Output Log. The check flags package references outside AnyWaterCore, Engine and Script.
 
 For the matched film, finish the Blender bake first. Then produce the displacement, foam, normals and droplet banks.
 

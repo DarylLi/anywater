@@ -2,7 +2,6 @@ import unreal as u, traceback,json
 from pathlib import Path
 folder=Path(__file__).resolve().parent
 exec((folder/'control.py').read_text(encoding='utf-8-sig'))
-P='/Game/AnyWaterStudy/'
 import random,math
 asset=u.AssetToolsHelpers.get_asset_tools()
 def setp(o,**props):
@@ -31,8 +30,6 @@ def finish():
  M.layout_material_expressions(mat)
  M.recompile_material(mat)
  assert E.save_loaded_asset(mat,False)
-def texture(path,normal=False):
- return node('TextureObject',texture=u.load_asset('/Game/EasyWaterscape/System/Textures/'+path),sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL if normal else u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
 def common():
  inputs=dict(WP=node('WorldPosition',world_position_shader_offset=u.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS),Cam=node('CameraPositionWS'),T=node('Time'))
  for key,value in params.items():inputs[key]=node('ScalarParameter',parameter_name=key,default_value=value)
@@ -46,7 +43,7 @@ for i in range(35):
  length=61*.798**i if i<8 else 12*.909**(i-8)
  theta=math.radians(145+rng.uniform(-1,1)*(34 if i<8 else 63))
  waves.append('float4(%.7f,%.7f,%.7f,%.7f)'%(math.cos(theta),math.sin(theta),math.tau/length,(.108-.006*i if i<8 else .061-.0009*(i-8))))
-sea=open(D+'anywater.hlsl',encoding='utf-8-sig').read().replace('$WAVES',',\n'.join(waves)).replace('$COUNT',str(len(waves)))
+sea=shader('anywater.hlsl').replace('$WAVES',',\n'.join(waves)).replace('$COUNT',str(len(waves)))
 def code(mode):return sea.replace('#ifdef SPINDRIFT','#if '+str(int(mode=='spray'))).replace('#ifdef SURFACE','#if '+str(int(mode=='surface')))
 water=material('M_AW_Sea')
 inputs=common()
@@ -54,7 +51,6 @@ wire(custom(code('wpo'),inputs),'WORLD_POSITION_OFFSET')
 for key,value in dict(FoamBias=.015,Detail=.196,Cyan=1.,Amber=1.).items():inputs[key]=node('ScalarParameter',parameter_name=key,default_value=value)
 
 
-inputs.update(Ripples=texture('Swells/T_SwellWaves_N_02',True),Lace=texture('T_FoamTile_01'))
 wire(custom(code('surface'),inputs),'EMISSIVE_COLOR')
 finish()
 spray=material('M_AW_Spray',True)
@@ -88,7 +84,7 @@ for name,p in json.loads((folder.parent/'profiles.json').read_text(encoding='utf
 print('OS_PROFILES_COMPLETE')
 
 sky=material('M_AW_Dawn')
-wire(custom(open(D+'dawn.hlsl',encoding='utf-8-sig').read(),dict(ViewDir=node('CameraVectorWS'),T=node('Time'),PhaseSeconds=node('ScalarParameter',parameter_name='PhaseSeconds',default_value=0.),Rate=node('ScalarParameter',parameter_name='Rate',default_value=1.),NoiseMap=texture('T_SeaCurrent_Noises_01'))),'EMISSIVE_COLOR')
+wire(custom(shader('dawn.hlsl'),dict(ViewDir=node('CameraVectorWS'),T=node('Time'),PhaseSeconds=node('ScalarParameter',parameter_name='PhaseSeconds',default_value=0.),Rate=node('ScalarParameter',parameter_name='Rate',default_value=1.))),'EMISSIVE_COLOR')
 finish()
 
 water=u.load_asset(P+'MI_AW_Squall')

@@ -27,7 +27,7 @@ def field(name,mesh,material,points,scale,bounds):
  print('OS_INSTANCES',name,c.get_instance_count())
  return c
 assert not any(a.get_actor_label().startswith('OS ') for a in A.get_all_level_actors())
-seaComp=field('Wind sea','/Game/EasyWaterscape/System/StaticMeshes/SM_EWS_MeshTile_256',water,[(x*1800,y*1800) for x in range(-6,7) for y in range(-6,7)],18,1.7)
+seaComp=field('Wind sea',water_grid(),water,[(x*1800,y*1800) for x in range(-6,7) for y in range(-6,7)],18,1.7)
 mistComp=field('Spindrift','/Engine/BasicShapes/Plane',spray,[(x*12.5,y*12.5) for x in range(-128,128) for y in range(-144,144)],.06,3)
 s=spawn(u.StaticMeshActor,'Dawn')
 sc=s.static_mesh_component

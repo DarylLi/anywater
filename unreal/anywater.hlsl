@@ -46,14 +46,15 @@ Mist=float3(power*smoothstep(0,.15,a)*(1.-smoothstep(.46,.94,a)),rnd.x,a);
 return (center+size*billboard)*100-WP;
 #else
 #ifdef SURFACE
+$DETAIL
 float4 ns=0;
 float2 drift=float2(-.36,-.93);
 float2 crosswind=float2(.93,-.36);
 float2 uv=float2(dot(p,drift),dot(p,crosswind));
-float2 n1=Texture2DSample(Ripples,RipplesSampler,(p-drift*t*.53)/3.9).rg*2-1;
-float2 n2=Texture2DSample(Ripples,RipplesSampler,(p.yx-crosswind*t*.26)/1.51).gr*2-1;
-float2 cap1=Texture2DSample(Ripples,RipplesSampler,p/.48+float2(.11,.34)*t+n1*.082).rg*2-1;
-float2 cap2=Texture2DSample(Ripples,RipplesSampler,p.yx/.191+float2(.79,-.28)*t).gr*2-1;
+float2 n1=aw.ripple((p-drift*t*.53)/3.9);
+float2 n2=aw.ripple((p.yx-crosswind*t*.26)/1.51).yx;
+float2 cap1=aw.ripple(p/.48+float2(.11,.34)*t+n1*.082);
+float2 cap2=aw.ripple(p.yx/.191+float2(.79,-.28)*t).yx;
 float2 g=(n1+.67*n2+.95*cap1+.72*cap2)*Detail*saturate(1-dst/87);
 // Short ripples fracture the specular lobes on the wind-facing sides.
 float2 phase=float2(dot(p,float2(66,41)),dot(p,float2(117,-42)))+4.8*(n2+cap1)+t*float2(3.9,6.6);
@@ -66,9 +67,9 @@ float3 eye=normalize(Cam*.01-worldP);
 float3 R=reflect(-eye,N);
 float fres=.021+.979*pow(1-saturate(dot(N,eye)),5);
 float2 st=p-t*drift*.094+.083*n1;
-float foam=Texture2DSample(Lace,LaceSampler,st/3.35).r;
-float fine=Texture2DSample(Lace,LaceSampler,st.yx/.91+t*.027).r;
-float streak=Texture2DSample(Lace,LaceSampler,(uv-float2(t*.16,0))*float2(.076,.38)+.036*n1).r;
+float foam=aw.lace(st/3.35);
+float fine=aw.lace(st.yx/.91+t*.027);
+float streak=aw.lace((uv-float2(t*.16,0))*float2(.076,.38)+.036*n1);
 float torn=.57*foam+.33*fine+.1*streak;
 float distanceCrest=smoothstep(.1,1.2,disp.z);
 float distanceFoam=saturate(1.10*(1-detJ)+.28*wake+.14)*(.44+.76*distanceCrest);
