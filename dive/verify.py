@@ -2,13 +2,16 @@
 from pathlib import Path
 import numpy as np, cv2 as cv, json, subprocess as sp
 out=Path(__file__).resolve().parents[1]/'out'
-track=json.loads((out/'submerge/track.json').read_text())
-depth=np.array([p['depth'] for p in track])
-logged=np.array(json.loads((out/'submerge/web/depths.json').read_text()))
-assert len(track)==288 and np.max(np.abs(depth-logged[:,1]))<.001
-assert np.flatnonzero(np.diff(np.sign(depth))).tolist()==[80]
-for title,w,h,panels in [('Stack',1080,1920,3),('',1920,1080,1)]:
- path=out/('Any-Water-Dive-Stack.mp4' if panels==3 else ('Any-Water-Dive-II.mp4' if (out/'Any-Water-Dive-II.mp4').exists() else 'Any-Water-Dive.mp4'))
+
+def check_track():
+ track=json.loads((out/'submerge/track.json').read_text())
+ depth=np.array([p['depth'] for p in track])
+ logged=np.array(json.loads((out/'submerge/web/depths.json').read_text()))
+ assert len(track)==288 and np.max(np.abs(depth-logged[:,1]))<.001
+ assert np.flatnonzero(np.diff(np.sign(depth))).tolist()==[80]
+ print('single crossing at 80-81, maximum depth',depth.max())
+
+def check_video(path,w,h,panels):
  meta=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))
  v,a=meta['streams']
  assert v['codec_name']=='h264' and (v['width'],v['height'])==(w,h)
@@ -26,6 +29,14 @@ for title,w,h,panels in [('Stack',1080,1920,3),('',1920,1080,1)]:
   prev=small
  assert not capture.read()[0]
  capture.release()
- print(title,'minimum mean absolute change',np.min(deltas,axis=0),'largest jump',np.argmax(deltas,axis=0)+1)
+ print(path.name,'minimum mean absolute change',np.min(deltas,axis=0),'largest jump',np.argmax(deltas,axis=0)+1)
  assert np.min(deltas)>.05
-print('single crossing at 80-81, maximum depth',depth.max())
+
+if __name__=='__main__':
+ from surface_check import check_movie
+ check_track()
+ path=out/'Any-Water-Dive-Crests.mp4'
+ check_movie(path)
+ check_video(path,1080,1920,3)
+ single=out/'Any-Water-Dive-II.mp4'
+ check_video(single if single.exists() else out/'Any-Water-Dive.mp4',1920,1080,1)

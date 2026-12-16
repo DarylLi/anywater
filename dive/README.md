@@ -4,11 +4,13 @@ The 12-second camera move starts above a wind sea, crosses the surface between f
 
 ## What the comparison measures
 
-Each panel uses the same four Three.js FFT cascades, camera poses and sky. No frames of the finished Three.js film are used as a backdrop in either native scene. Blender Cycles uses an animated point cache and a node material that computes the refracted and reflected directions. Unreal Engine uses a displaced grid, texture atlases and a two-sided HLSL material. Unreal uses the measured lens depth to select the medium. Three.js and Cycles use surface orientation. These approaches can differ where the lens cuts a crest.
+The opening uses the Drift surface in Blender and Unreal. Its three wave bands, nonlinear crest lift, foam history and ballistic spray stay together. Both cameras follow the original ride, then widen and lower into a rising wave. The Three.js panel keeps its live FFT opening. The opening compares two native renders of the same breaker with a different browser simulation.
 
-The Three.js capture renders the water at twice the output width and height before filtering. The new camera delays the upward tilt by 1.5 seconds, with a blue-green tint, two persistent bubble trails and smaller wind ripples. For the native renders, stack.py projects the same 3D bubble paths and adds lens distortion, entry blur, vignette and directional glow in post. The world-space light projection runs in Three.js and Unreal. Cycles uses a directional approximation. The resulting comparison tests the appearance of a shared simulation in each renderer.
+At frame 81 the native edit switches to the underwater dive renders behind the lens blur. All three panels then use the same four Three.js FFT cascades, camera poses and sky. This is a cut between two simulations. The native camera angles and field of view approach the dive lens at entry. The world positions and wave phases differ at the cut.
 
-See [the optical references](../REFERENCES.md). The gap to real footage is clearest during entry, where real aerated water briefly obscures the entire view. The procedural bubbles separate quickly and follow more regular paths. The forward view also lacks the suspended sediment and irregular turbulence of coastal footage.
+Cycles uses an animated point cache below the surface. Unreal uses a displaced grid, texture atlases and a two-sided HLSL material. The compositor projects the original distant bubble paths into the native panels. It adds a foreground pass to all three panels using independent rising bubbles in world space, each panel's own refracted background, motion blur and defocus. The foreground pass is a compositing effect and is absent from the individual scenes and live browser demo.
+
+See [the optical references](../REFERENCES.md). The gap to real footage is clearest during entry, where real aerated water briefly obscures the entire view. The forward view also lacks the suspended sediment and irregular turbulence of coastal footage.
 
 ## Reproduce
 
@@ -28,14 +30,28 @@ The first capture and encoder create the standalone film and audio. The stack ca
 
 Run unreal/dive.py via Execute Python Script in a fresh editor project. It builds /Game/AnyWaterCore/L_Dive. Open that level in a **dedicated offscreen editor** and run unreal/dive_capture.py. This pilots the camera and sets the material frame and depth for each frame, skips existing PNGs, then quits that editor. Use DirectX 11 for the tested capture path. The map alone does not advance the camera or the material clocks. Existing imported textures are reused, so use a fresh project when replacing the simulation.
 
+For the native opening, use Drift-Matched.blend or rebuild out/Drift.blend as described in the build guide. The Drift level requires the matching baked fields and recorded spray. In a dedicated offscreen UE editor with **L_Drift** open, run **unreal/crests_capture.py**. It captures the first 81 frames to out/submerge/crest/ue16, skips existing images, then quits that editor. Run the following from the repository root. The Blender script saves the camera move in out/submerge/crest/Dive-Crests.blend and captures the same 81 frames to the blender subfolder. Its output PNG numbers start at zero. Use a fresh output directory when changing scenes or cameras.
+
 ```sh
+blender -b dist/Drift-Matched.blend --python-exit-code 1 -P dive/crests_blender.py -- --optix
 npm run film:titles
 python dive/stack.py --proof
 python dive/stack.py
 python dive/verify.py
 ```
 
-The vertical movie is out/Any-Water-Dive-Stack.mp4. Each 1080 × 640 panel uses the same centred crop. The verification checks all 288 frames in each panel, the depth crossing, dimensions, frame rate and stereo audio.
+The vertical movie is out/Any-Water-Dive-Crests.mp4. Each 1080 × 640 panel uses the same centred crop. The older Dive-Stack file is left alone.
+
+## Preventing surface regressions
+
+The encoder checks fixed [reference crops](../verification/crests) before encoding and again on decoded video. It compares the two native panels throughout the opening until the entry blur. It checks all 288 frames for motion and verifies the crossing, format and audio. A failed check leaves any previous finished film in place. To inspect another candidate and test the checker itself, run the following.
+
+```sh
+python dive/surface_check.py path/to/candidate.mp4
+python tests/test_crests.py
+```
+
+The reference images are specific to this shot. Keep them independent of the candidate. A change of camera or sea state needs a separate visual review alongside the original. For another sequence, render the fixed Drift camera as a control alongside the new camera before judging differences in the ocean. Review the entry at playback speed for timing and continuity.
 
 ## Deferred shoreline study
 

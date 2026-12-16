@@ -1,6 +1,7 @@
 """Match the lens and project the same 3D bubble paths into the two native renders."""
 import numpy as np,cv2 as cv,json,subprocess as sp,sys
 from pathlib import Path
+from near_air import NearAir, composite
 cv.setNumThreads(5)
 base=Path(__file__).resolve().parents[1]
 out=base/'out'
@@ -60,11 +61,16 @@ def project(i):
    cv.circle(alpha,(int(px),int(py)),max(1,round(d*.5)),float(o)*.55,1)
    if d>=4:alpha[max(0,py-int(.32*d)),px]=o
  return cv.GaussianBlur(alpha,(3,3),.65)[:,:,None]
-def panel(i,n,bubbles):
+near=NearAir(poses,W,H)
+def panel(i,n,bubbles,stamps):
  file=src/n/(f'{i:04d}.'+('jpg' if n=='web' else 'png'))
- p=cv.imread(str(file));assert p is not None,file
+ if n!='web' and poses[i]['depth']<=0:
+  file=src/'crest'/('ue16' if n=='ue' else n)/file.name
+ p=cv.imread(str(file))
+ if p is None:raise FileNotFoundError(file)
+ if p.shape[1]*9!=p.shape[0]*16:raise ValueError(f'Incorrect aspect ratio in {file}')
  img=cv.resize(p,(W,H),interpolation=cv.INTER_AREA)
- if n=='web':return img[:,29:-29]
+ if n=='web':return composite(img,stamps)[:,29:-29]
  depth=poses[i]['depth']
  t=i/24
  entry=smooth(3.15,3.36,t)*(1-smooth(3.43,4.24,t))
@@ -91,19 +97,38 @@ def panel(i,n,bubbles):
  if entry:
   rgb=cv.GaussianBlur(rgb,(0,0),entry*4+.01)
   rgb+=(np.array([162.,153.,111.],'f')-rgb)*(.59*entry)
- return np.clip(rgb[:,29:-29],0,255).astype('uint8')
+ return composite(np.clip(rgb,0,255).astype('uint8'),stamps)[:,29:-29]
 def stack(i):
  bubbles=project(i)
- img=np.vstack([panel(i,key,bubbles) for key in ('ue','blender','web')])
+ stamps=near.frame(i)
+ img=np.vstack([panel(i,key,bubbles,stamps) for key in ('ue','blender','web')])
  return (art+img*(1-alpha)+.5).astype('uint8')
-if '--proof' in sys.argv:
- frames=[cv.resize(stack(i),(324,576),interpolation=cv.INTER_AREA) for i in (28,91,133,206)]
- cv.imwrite(str(src/'proof.jpg'),np.hstack(frames),[cv.IMWRITE_JPEG_QUALITY,95])
-else:
- path=out/'Any-Water-Dive-Stack.mp4'
- settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1080x1920','-framerate','24','-i','-','-i',str(out/'dive/sound.wav'),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','192k','-movflags','+faststart',str(path)]
+
+def encode():
+ from surface_check import KEYS, check_alignment, check_frame, require_pass, check_movie
+ from verify import check_video, check_track
+ check_track()
+ for i in KEYS:
+  require_pass(check_frame(stack(i),i))
+ path=out/'Any-Water-Dive-Crests.mp4'
+ candidate=path.with_suffix('.candidate.mp4')
+ settings=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1080x1920','-framerate','24','-i','-','-i',str(out/'dive/sound.wav'),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-b:a','192k','-movflags','+faststart',str(candidate)]
  with sp.Popen(settings,stdin=sp.PIPE) as proc:
   for i in range(288):
-   proc.stdin.write(stack(i).tobytes())
+   frame=stack(i)
+   require_pass(check_alignment(frame,i))
+   proc.stdin.write(frame.tobytes())
    if i%48==0:print('FRAME',i,flush=True)
- assert proc.returncode==0
+ if proc.returncode:
+  raise RuntimeError(f'ffmpeg returned {proc.returncode}')
+ check_movie(candidate)
+ check_video(candidate,1080,1920,3)
+ candidate.replace(path)
+ print('Saved',path)
+
+if __name__=='__main__':
+ if '--proof' in sys.argv:
+  frames=[cv.resize(stack(i),(324,576),interpolation=cv.INTER_AREA) for i in (0,70,94,159)]
+  cv.imwrite(str(src/'crest/proof.jpg'),np.hstack(frames),[cv.IMWRITE_JPEG_QUALITY,95])
+ else:
+  encode()
