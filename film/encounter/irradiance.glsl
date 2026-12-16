@@ -1,0 +1,23 @@
+   // Interpolate between receiver depths along the transmitted ray.
+   vec2 pierce=wp.xz-uBeam.xz*(wp.y/uBeam.y);
+   vec2 local=(pierce-vec2(-1.,-11.4))/14.+.5;
+   float bound=1.-smoothstep(.405,.485,max(abs(local.x-.5),abs(local.y-.5)));
+   local=clamp(local,.014,.986);
+   float slice=clamp((-wp.y-.62)/.69,0.,4.999);
+   float i=floor(slice);
+   vec2 t0=vec2(mod(i,3.),floor(i/3.)),t1=vec2(mod(i+1.,3.),floor((i+1.)/3.));
+   vec2 q0=(t0+local)/vec2(3.,2.),q1=(t1+local)/vec2(3.,2.);
+   float lod=clamp(.18+.092*(dist-6.)+.35*max(-wp.y-2.6,0.),.49,2.3);
+   float flux=mix(textureLod(uIrradiance,q0,lod).r,textureLod(uIrradiance,q1,lod).r,fract(slice));
+   float soft=mix(textureLod(uIrradiance,q0,3.15).r,textureLod(uIrradiance,q1,3.15).r,fract(slice));
+   float key=max(0.,dot(n,sun));
+   float hemi=.5+.5*n.y;
+   float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+   float shine=pow(max(0.,dot(n,normalize(sun+v))),18.+17.*polish);
+   float wrap=max(0.,(dot(n,sun)+.21)/1.21);
+   float focusMask=bound*smoothstep(-5.1,-1.65,wp.y)*smoothstep(-.28,.59,dot(n,sun))*smoothstep(-.11,.74,n.y);
+   float caustic=focusMask*min(7.,max(0.,flux-.4*soft-.25));
+   vec3 diffuse=pow(albedo,vec3(2.16))*vec3(1.26,1.04,1.)*(.29+.33*hemi+.71*wrap*(.76+.24*min(2.,soft))+.54*caustic);
+   vec3 sheen=vec3(.43,.74,.92)*(.002+.012*hemi+.053*key*key+.09*shine+.14*rim*hemi)*polish;
+   vec3 silver=vec3(1.,1.,.84)*.104*caustic*(.64+.36*polish);
+   vec3 light=(diffuse+sheen+silver)*(1.-lid);

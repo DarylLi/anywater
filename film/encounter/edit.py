@@ -6,11 +6,12 @@ from PIL import Image,ImageFont,ImageDraw
 here=Path(__file__).resolve().parent
 base=here.parents[1]
 out=base/'out'
-orca='--orca' in sys.argv
-prefix='Orca-Skin-' if orca else ''
+lighting='--light' in sys.argv
+orca=lighting or '--orca' in sys.argv
+prefix='Orca-Light-' if lighting else 'Orca-Skin-' if orca else ''
 states=out/'beluga'
 sounddir=out/('orca' if orca else 'beluga')
-src=out/'orca-skin' if orca else sounddir
+src=out/('orca-light' if lighting else 'orca-skin') if orca else sounddir
 sys.path.insert(0,str(base/'dive'))
 from near_air import NearAir,composite,smooth
 cv.setNumThreads(4)

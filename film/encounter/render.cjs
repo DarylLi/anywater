@@ -1,13 +1,15 @@
 // Build a separate viewer and render real WebGL frames. Keep Dive.html intact.
 const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
-const orca=process.argv.includes('--orca'),species=orca?'orca':'beluga',viewer=orca?'Orca-Skin.html':'Encounter.html'
-const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,orca?'orca-skin':species)
+const lighting=process.argv.includes('--light'),orca=lighting||process.argv.includes('--orca')
+const species=orca?'orca':'beluga',viewer=lighting?'Orca-Light.html':orca?'Orca-Skin.html':'Encounter.html'
+const root=path.resolve(__dirname,'../..'),out=path.join(root,'out'),dst=path.join(out,lighting?'orca-light':orca?'orca-skin':species)
 const read=p=>fs.readFileSync(p,'utf8'),put=(p,s)=>fs.writeFileSync(p,s)
 const setup="const asset='"+fs.readFileSync(path.join(__dirname,species+'.glb')).toString('base64')+"'\n"+read(path.join(__dirname,orca?'orca.js':'swim.js'))
  .replace('/* ORCA_SKIN */',orca?read(path.join(__dirname,'orca_skin.glsl')):'')
-const movie=read(path.join(out,'Dive-Matched.html')).replace('function draw(sec){',setup.replace('window.belugaReady','window.animalReady')+'\nfunction draw(sec){')
+let movie=read(path.join(out,'Dive-Matched.html')).replaceAll('\r\n','\n').replace('function draw(sec){',setup.replace('window.belugaReady','window.animalReady')+'\nfunction draw(sec){')
  .replace('r.setRenderTarget(focus);r.render(gather,flat)','follow(sec);r.setRenderTarget(focus);r.render(gather,flat)')
  .replace('duration=12','duration=16').replace('max="12"','max="16"').replace('DRIFT / DIVE',orca?'ORCA':'ENCOUNTER')
+if(lighting)movie=require('./light.cjs')(movie.replaceAll('\r\n','\n'))
 if(!movie.includes('follow(sec)')||!movie.includes('window.animalReady'))throw Error('Unexpected dive template')
 const url=pathToFileURL(path.join(out,viewer)).href
 put(path.join(out,viewer),movie)
@@ -24,7 +26,7 @@ fs.mkdirSync(dir,{recursive:true})
  await p.goto(url+'?capture')
  await p.evaluate(()=>window.animalReady)
  const track=JSON.parse(read(path.join(out,'submerge/track.json'))).slice(0,81)
- const list=all?Array.from({length:303},(_,j)=>81+j):[88,127,152,166,187,210,233,255,258,286,308,334,359,383]
+ const list=all?Array.from({length:303},(_,j)=>81+j):lighting?[88,118,120,122,127,131,135,139,142,145,152,159,166,173,180,187,194,201,208,215,222,233,255,258,286,308,334,359,383]:[88,127,152,166,187,210,233,255,258,286,308,334,359,383]
  for(const i of list){
    const [data,pose]=await p.evaluate(i=>[window.diveFrame(i/24)[0],window.ridePose()],i)
    if(errors.length)throw Error(errors.join('\n').slice(0,1600))

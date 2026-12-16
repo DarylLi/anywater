@@ -5,10 +5,11 @@ import cv2 as cv,numpy as np
 here=Path(__file__).resolve().parent
 root=here.parents[1]
 out=root/'out'
-orca='--orca' in sys.argv
-prefix='Orca-Skin-' if orca else ''
+lighting='--light' in sys.argv
+orca=lighting or '--orca' in sys.argv
+prefix='Orca-Light-' if lighting else 'Orca-Skin-' if orca else ''
 sounddir=out/('orca' if orca else 'beluga')
-src=out/'orca-skin' if orca else sounddir
+src=out/('orca-light' if lighting else 'orca-skin') if orca else sounddir
 sys.path.insert(0,str(root/'dive'))
 from surface_check import check_movie
 from scipy.io.wavfile import read
@@ -36,6 +37,21 @@ def check_skin(frame):
  if np.percentile(relief,99)<3.5 or saddle.mean()<42 or eye.max()<55:
   raise ValueError(f'Check orca flank, saddle and eye at frame 255: {np.percentile(relief,99):.2f}, {saddle.mean():.2f}, {eye.max()}')
 
+def check_shallows(frame,i):
+ # In the new shot the shoulder sits lower in frame than in the original.
+ gray=cv.cvtColor(frame,cv.COLOR_BGR2GRAY).astype('f')
+ if i==145:
+  shafts=gray[330:670,440:1260]
+  assert shafts.mean()>66 and shafts.std()>10,'Missing shafts'
+ if i==173:
+  near=gray[541:807,160:1290]
+  fine=cv.absdiff(near,cv.GaussianBlur(near,(0,0),1.2))
+  assert near.std()>35 and np.percentile(fine,99)<8,'Check near defocus'
+ if i==255:
+  back=gray[535:608,970:1245]
+  relief=cv.absdiff(back,cv.GaussianBlur(back,(0,0),3.))
+  assert back.std()>12 and np.percentile(relief,97)>7,'Check wave caustics'
+
 def check(name,n):
  path=out/f'Any-Water-{prefix}{name}.mp4'
  streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))['streams']
@@ -60,7 +76,8 @@ def check(name,n):
    if prev is not None:changes.append(cv.absdiff(s,prev).mean())
   prev=s
   local=i-(168 if name=='Release' else 0)
-  if orca and local==255:check_skin(p)
+  if lighting and local in (145,173,255):check_shallows(p,local)
+  elif orca and local==255:check_skin(p)
   if orca and local in (185,225,253,288,336):
    expected=cv.imread(str(src/'frames'/f'{local:04}.jpg'))
    # Check against the actual animated pose, allowing for grading and foreground air.

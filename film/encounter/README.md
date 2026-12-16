@@ -1,5 +1,25 @@
 # Any Water Â· Encounter
 
+## Shallow-water lighting study · Three.js
+
+[William Faucher’s X clip](https://x.com/WillFaucherVFX/status/2127460074213822474) was reviewed locally at 3840 × 2160, 24 fps. At 3.5–5 seconds a white jet trails below the surface with a smaller animal below it. At 5–8 seconds the brighter filaments sit on the near shoulder and fall away down the flank while soft shafts remain visible behind the pod. No footage, textures, audio or plug-in assets from the reference are part of the render.
+
+Use the same matched dive, sea state plates, crest renders and low call mixes as the orca cut below. The new variant keeps the earlier frames, audio and Blender scene separate.
+
+```sh
+node film/encounter/render.cjs --light --hd
+node film/encounter/render.cjs --light all
+python film/encounter/edit.py --light
+python film/encounter/check.py --light
+```
+
+The films are `out/Any-Water-Orca-Light-Encounter.mp4` and `out/Any-Water-Orca-Light-Release.mp4`. The silent interactive study is `out/Orca-Light.html` beside the existing sync folder. Frame numbers here start at zero in the 16-second cut.
+
+* `photons.js` refracts a mesh of rays from the displaced waves and a short-wave spectrum. Six receivers sample the changing density of those rays between 0.62 m and 4.07 m below mean water level. `irradiance.glsl` interpolates in light space at the animated skin position, modulated by surface orientation and roughness. The caustics are independent of the pigment coordinates.
+* `shafts.glsl` integrates transmitted light at 32 positions between the lens and the visible surface. `ceiling.glsl` shades the underside of the waves and links white patches to five timed events in `whitewater.js`. Each injects packets of bubbles with a lateral impulse, turbulence and size-dependent rise. The jets are art-directed particle effects.
+* `shallows.js` moves the camera and two animals into the upper water column. `flyby.js` renders a third animal on a separate near pass. A 23 ms shutter, 8.5 m focus distance and 24 paired lens/time samples soften the passing animal while keeping the other two readable. Interactive playback uses eight samples. Check frames 145, 173 and 255 for light shafts, the close crossing and the shoulder highlight.
+* `light.cjs` applies these changes only to this generated viewer. The native Blender, Unreal and earlier Three.js cuts retain their own shading and camera paths.
+
 ## Orca cut
 
 The orca edit uses the same camera entry and surface comparisons as the earlier editions. Underwater the lens tilts down to a larger animal, banks gently as the whale passes, then looks back toward the surface. The animal is animated in Three.js. Its six mesh parts share the same bending spine. The model has a slower tail stroke, flexible flukes and flippers, adjusted flank and eye markings, and moving light from the ocean surface.
