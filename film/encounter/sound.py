@@ -1,9 +1,9 @@
-"""Hydrophone calls lead the camera move. Use real surf, water and natural pitches."""
+"""Hydrophone calls lead the camera move. Use real surf, water and recorded vocalizations."""
 import sys,hashlib,urllib.request
 from pathlib import Path
 import subprocess as sp
 import numpy as np
-from scipy.signal import stft,istft
+from scipy.signal import stft,istft,butter,sosfiltfilt,resample_poly
 from scipy.ndimage import gaussian_filter,maximum_filter1d,uniform_filter1d
 from scipy.io.wavfile import write
 here=Path(__file__).resolve().parent
@@ -12,6 +12,32 @@ from field_audio import rate,band,cut,out,mix_dive
 
 def read(path):
  return np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',str(path),'-ar',str(rate),'-ac','2','-f','f32le','-']),'<f4').reshape(-1,2)
+
+def low_calls(raw,t,rise):
+ # Slow individual hydrophone phrases. Keep their real pitch bends and breathing room.
+ # Filter before resampling so the second harmonic doesn't become a second whistle.
+ def glide(start,end,at,speed,ceiling,peak,pan):
+  x=raw[round(rate*start):round(rate*end)]
+  filt=butter(4,[125/speed,ceiling/speed],fs=rate,btype='bandpass',output='sos')
+  x=sosfiltfilt(filt,x)
+  x=resample_poly(x,100,round(100*speed))
+  y=np.zeros(len(t))
+  j=round(at*rate)
+  y[j:j+len(x)]=x
+  finish=at+len(x)/rate
+  y*=rise(at,at+.44)[:,0]*(1-rise(finish-.62,finish))[:,0]
+  y*=peak/np.max(abs(y))
+  dry=y[:,None]*np.sqrt([1-pan,1+pan])
+  # Low-pass the delayed arrivals to keep them behind the direct call.
+  tail=band(y,115,330)
+  for delay,gain in [(.087,[.12,.15]),(.218,[.094,.076]),(.39,[.041,.055]),(.63,[.035,.028])]:
+   n=round(rate*delay)
+   dry[n:]+=tail[:-n,None]*gain
+  return dry
+ approach=glide(34.59,35.78,4.24,.26,385,.148,-.26)
+ passing=glide(51.11,52.94,8.05,.42,348,.182,-.04)
+ distant=glide(37.18,38.19,12.20,.29,370,.092,.33)
+ return approach+passing+distant
 
 def track(orca=False):
  folder=out/("orca" if orca else "beluga")
@@ -26,11 +52,9 @@ def track(orca=False):
  a*=1-.51*rise(4.05,4.87)-.22*rise(6.2,10.7)
  a+=band(cut('breakwater',t,-4.,2),44,225)*rise(4.06,5.3)*.57
  a+=band(cut('surge',t,3.56),48,775)*rise(7.1,10.6)*np.array([.69,.89])
- # Use the matching species only. Retain original pitch and call duration.
+ # Glacier Bay National Park and Preserve, NPS / C. Gabriele.
  if orca:
-  records=[
-   ('call.mp3','https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-KillerWhaleGLBA.mp3','7518c0f9cce7f05a20bf841074133e76f2b06eb71b30dbcb31e8db680a045152'),
-   ('offshore.mp3','https://www.nps.gov/nps-audiovideo/audiovideo/76d2ae6f-616f-4ef1-91a8-d797cbf7cd36.mp3','3f9c513ffd22ccf9577208e1dbcba6365e0218465024ce048c123b404131eaae')]
+  records=[('transient.mp3','https://www.nps.gov/nps-audiovideo/audiovideo/d708efda-0bef-4399-b256-b5346836405c.mp3','2323dfe5238c0c816cedcb905397afe812bca2b22e3a67776382ba9217ad4aaa')]
  else:
   records=[('call.mp3','https://www.fisheries.noaa.gov/s3/dam-migration/beluga-vocalizations-2004-akr.mp3','6c633b2049b2df517b4859c9e32eae5273434b31884562513b471810d51a8eb1')]
  samples=[]
@@ -43,28 +67,27 @@ def track(orca=False):
    raise ValueError('Recording changed. Check the call timing before mixing.')
   samples.append(read(callfile).mean(1))
  raw=np.concatenate(samples)
- f,sec,z=stft(raw,rate,nperseg=1536,noverlap=1248)
- amp=abs(z)
- floor=np.quantile(amp,.64,axis=1,keepdims=True)
- level=amp/(floor+1e-6)
- keep=gaussian_filter(np.clip((level-2.1)/4.4,0,1),(.77,1.2))
- _,call=istft(z*(.045+.955*keep),rate,nperseg=1536,noverlap=1248)
- call=band(call,480,4900)
- def phrase(start,end,at,peak,pan):
-  offset=round((start-at)*rate)
-  segment=call[round(start*rate):round(end*rate)]
-  envelope=rise(at,at+.20)*(1-rise(at+end-start-.29,at+end-start))
-  segment=call[np.clip(np.arange(len(t))+offset,0,len(call)-1)]*(peak/np.max(abs(segment)))
-  phrase=segment[:,None]*envelope
-  # Faint delayed arrivals, further damped than the direct call.
-  wet=band(phrase,450,3350)
-  return phrase*np.sqrt([1-pan,1+pan])+np.roll(wet,1930,axis=0)*[.20,.16]+np.roll(wet,4830,axis=0)*[.08,.14]
  if orca:
-  shift=len(samples[0])/rate
-  a+=phrase(3.93,7.85,4.50,.14,-.27)
-  a+=phrase(shift+7.86,shift+10.6,9.1,.093,-.13)
-  a+=phrase(shift+17.7,shift+20.9,12.5,.072,.3)
+  calls=low_calls(raw,t,rise)
+  a+=calls
+  write(folder/'Orca-Calls.wav',rate,np.rint(calls*32767).astype('<i2'))
  else:
+  f,sec,z=stft(raw,rate,nperseg=1536,noverlap=1248)
+  amp=abs(z)
+  floor=np.quantile(amp,.64,axis=1,keepdims=True)
+  level=amp/(floor+1e-6)
+  keep=gaussian_filter(np.clip((level-2.1)/4.4,0,1),(.77,1.2))
+  _,call=istft(z*(.045+.955*keep),rate,nperseg=1536,noverlap=1248)
+  call=band(call,480,4900)
+  def phrase(start,end,at,peak,pan):
+   offset=round((start-at)*rate)
+   segment=call[round(start*rate):round(end*rate)]
+   envelope=rise(at,at+.20)*(1-rise(at+end-start-.29,at+end-start))
+   segment=call[np.clip(np.arange(len(t))+offset,0,len(call)-1)]*(peak/np.max(abs(segment)))
+   phrase=segment[:,None]*envelope
+   # Faint delayed arrivals, further damped than the direct call.
+   wet=band(phrase,450,3350)
+   return phrase*np.sqrt([1-pan,1+pan])+np.roll(wet,1930,axis=0)*[.20,.16]+np.roll(wet,4830,axis=0)*[.08,.14]
   a+=phrase(9.20,10.91,4.51,.171,-.33)
   a+=phrase(4.83,7.95,8.34,.107,-.08)
   a+=phrase(.02,2.30,12.84,.077,.34)

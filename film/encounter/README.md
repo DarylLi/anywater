@@ -22,7 +22,9 @@ python film/encounter/check.py --orca
 
 The clean shot is out/Any-Water-Orca-Skin-Encounter.mp4. The wipe reel is out/Any-Water-Orca-Skin-Release.mp4. Both use 24 fps at 1920 Ã— 1080. The silent WebGL preview is out/Orca-Skin.html and uses the adjacent sync folder. The sound, foreground air, end fades and comparison graphics are added to the movies in post.
 
-The [Innerscene killer whale](https://www.innerscene.com/tools/library/3d-parts/killer-whale-orca-d98788fe) is a [CC0](https://creativecommons.org/publicdomain/zero/1.0/) model. The original file is orca.glb. The animation and shading are in orca.js. The lead call is from the [NPS Killer Whale Sound Gallery](https://www.nps.gov/subjects/sound/sounds-orca.htm), recorded in Glacier Bay National Park and Preserve, Alaska. The two later calls come from the [Glacier Bay offshore killer whale recording](https://www.nps.gov/glba/learn/nature/soundclips.htm), credited to NPS / C. Gabriele. The recordings are cached under out/orca. The edit uses the original call pitches with noise attenuation, filtering and stereo placement over the [recorded ocean](../recordings/README.md).
+The [Innerscene killer whale](https://www.innerscene.com/tools/library/3d-parts/killer-whale-orca-d98788fe) is a [CC0](https://creativecommons.org/publicdomain/zero/1.0/) model. The original file is orca.glb. The animation and shading are in orca.js. The three calls come from [Transient Killer Whale Vocalizations](https://www.nps.gov/glba/learn/nature/soundclips.htm), recorded in Glacier Bay by NPS / C. Gabriele. The edit slows three short hydrophone passages to 26%, 42% and 29% of their original speed, filters the upper harmonics, then pans them over the [recorded ocean](../recordings/README.md). The calls are deliberately lower than the original recordings. The isolated track is `out/orca/Orca-Calls.wav`.
+
+To refresh the packed soundtrack of an existing scene after changing the mix, run `blender -b --factory-startup --python-exit-code 1 -P film/encounter/blender_orca.py -- --load --pack`.
 
 ## Cycles orca cut
 

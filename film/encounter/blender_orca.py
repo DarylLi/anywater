@@ -283,13 +283,18 @@ else:
  b.ops.wm.save_as_mainfile(filepath=str(scene_path),relative_remap=True)
 
 if '--load' not in sys.argv or '--pack' in sys.argv:
- # Carry the original location recording when editing or scrubbing in Blender.
+ # Carry the latest field mix when editing or scrubbing in Blender.
  # Render from the camera even when a sound strip is present.
  sc.render.use_sequencer=False
  editor=sc.sequence_editor_create()
- if not editor.strips.get('Encounter • hydrophone'):
-  audio=editor.strips.new_sound('Encounter • hydrophone',str(out/'orca/Encounter.wav'),channel=1,frame_start=1)
-  audio.sound.pack()
+ audio=editor.strips.get('Encounter • hydrophone')
+ wav=out/'orca/Encounter.wav'
+ if audio is None:
+  audio=editor.strips.new_sound('Encounter • hydrophone',str(wav),channel=1,frame_start=1)
+ elif not audio.sound.packed_file or audio.sound.packed_file.data!=wav.read_bytes():
+  audio.sound=b.data.sounds.load(str(wav),check_existing=False)
+ if not audio.sound.packed_file:audio.sound.pack()
+ assert audio.sound.packed_file.data==wav.read_bytes()
  sc.render.filepath='//cycles/'
  cache=next(m for obj in sc.objects for m in obj.modifiers if m.type=='MESH_CACHE')
  cache.filepath=b.path.relpath(str(source/'ocean.mdd'))

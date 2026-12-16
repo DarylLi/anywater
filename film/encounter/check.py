@@ -14,6 +14,17 @@ from surface_check import check_movie
 from scipy.io.wavfile import read
 check_movie(out/f'Any-Water-{prefix}Encounter.mp4',solo=True)
 
+if orca:
+ # Check the call stem separately. Breaking surf and bubbles retain their treble.
+ rate,calls=read(sounddir/'Orca-Calls.wav')
+ assert rate==48000 and calls.shape==(16*rate,2)
+ for start,end in [(4.24,8.05),(8.05,12.2),(12.2,16)]:
+  x=calls[round(start*rate):round(end*rate)].mean(1)/32768
+  hz=np.fft.rfftfreq(len(x),1/rate)
+  power=abs(np.fft.rfft(x))**2
+  if np.max(abs(x))<.03 or power[(hz>=135)&(hz<=380)].sum()<.9*power.sum():
+   raise ValueError(f'Check low orca call at {start} s')
+
 def check_skin(frame):
  # Broadside at 10.625 s. Inspect the encoded film independently of the render
  # cache, so rerendering with a flat material cannot update its own baseline.
