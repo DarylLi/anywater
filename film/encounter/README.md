@@ -1,8 +1,14 @@
-# Any Water · Encounter
+# Any Water Â· Encounter
 
 ## Orca cut
 
 The orca edit uses the same camera entry and surface comparisons as the earlier editions. Underwater the lens tilts down to a larger animal, banks gently as the whale passes, then looks back toward the surface. The animal is animated in Three.js. Its six mesh parts share the same bending spine. The model has a slower tail stroke, flexible flukes and flippers, adjusted flank and eye markings, and moving light from the ocean surface.
+
+The procedural material in `orca_skin.glsl` uses the original mesh coordinates in metres so the pigment, relief and scars bend with the animal. The moving light pattern uses world coordinates. The shader filters fine detail with the projected pixel footprint. The original GLB stays intact.
+
+The eye, mouth, patch edges and subtle surface wear were informed by underwater photographs from [SDM Adventures](https://sdmdiving.com/wildlife-blog/tag/orca%2Beye%2Bcontact) and [Dmitry Kokh](https://www.dmitrykokh.com/orcas). The saddle and rake marks draw on the [Center for Whale Research identification guide](https://www.whaleresearch.com/orca-id). The photographs are visual references only. The markings are original to this animal.
+
+Run `node film/encounter/render.cjs --orca --hd` for selected full-resolution frames in `out/orca-skin/proof`. Frame 255 shows the eye and flank broadside. The full render writes to `out/orca-skin/frames` and keeps the sound cache in `out/orca`.
 
 After building the matched dive and titles, run the following from the repository root. The sea state plates are shared and can be reused when already rendered.
 
@@ -14,9 +20,28 @@ python film/encounter/edit.py --orca
 python film/encounter/check.py --orca
 ```
 
-The clean shot is out/Any-Water-Orca-Encounter.mp4. The wipe reel is out/Any-Water-Orca-Release.mp4. Both use 24 fps at 1920 × 1080. The silent WebGL preview is out/Orca.html and uses the adjacent sync folder. The sound, foreground air, end fades and comparison graphics are added to the movies in post.
+The clean shot is out/Any-Water-Orca-Skin-Encounter.mp4. The wipe reel is out/Any-Water-Orca-Skin-Release.mp4. Both use 24 fps at 1920 Ã— 1080. The silent WebGL preview is out/Orca-Skin.html and uses the adjacent sync folder. The sound, foreground air, end fades and comparison graphics are added to the movies in post.
 
 The [Innerscene killer whale](https://www.innerscene.com/tools/library/3d-parts/killer-whale-orca-d98788fe) is a [CC0](https://creativecommons.org/publicdomain/zero/1.0/) model. The original file is orca.glb. The animation and shading are in orca.js. The lead call is from the [NPS Killer Whale Sound Gallery](https://www.nps.gov/subjects/sound/sounds-orca.htm), recorded in Glacier Bay National Park and Preserve, Alaska. The two later calls come from the [Glacier Bay offshore killer whale recording](https://www.nps.gov/glba/learn/nature/soundclips.htm), credited to NPS / C. Gabriele. The recordings are cached under out/orca. The edit uses the original call pitches with noise attenuation, filtering and stereo placement over the [recorded ocean](../recordings/README.md).
+
+## Cycles orca cut
+
+Open `out/orca-skin/Orca-Underwater.blend` in Blender 5.2. It opens on frame 256, the broadside view. The 4K pigment, roughness and height channels are packed into the file along with the HDR sky and stereo soundtrack. The surface reads `../submerge/ocean.mdd` relative to the blend file. Keep that file alongside the project if moving it.
+
+`bake_orca.cjs` evaluates the same skin shader in UV space, including gutters along the UV seams. It also exports the 65 spine samples and world transform for every movie frame. Blender welds the mesh across UV seams, interpolates the spine deformation with absolute shape keys every six frames, and keys the camera, animal and lens. The underwater lens is slightly longer to approximate the Three.js viewing angle after its lens distortion. The ocean cache slows after entry so the 288 frames of surface motion last through the extended shot.
+
+Start with the Three.js orca frames, the matched Blender dive and the native crest plates. Run these commands from the repository root with Blender 5.2 on the path.
+
+```sh
+node film/encounter/bake_orca.cjs
+blender -b --factory-startup --python-exit-code 1 -P film/encounter/blender_orca.py -- --frames 255 225 294 181
+blender -b --factory-startup --python-exit-code 1 -P film/encounter/blender_orca.py -- --load --movie
+python film/encounter/cycles_edit.py
+```
+
+The first Blender command builds the project and renders 16-sample stills. The second reopens the saved scene and writes 5-sample 1080p animation plates. It resumes from existing JPEGs in `out/orca-skin/blender-frames`. Use a new or empty plate folder after making changes. Blender and file numbering differ by one. Blender frame 256 is `0255.png`.
+
+The final edit `out/Any-Water-Orca-Blender.mp4` uses the approved Blender crest plates for frames 0â€“80. The scene contains the underwater ocean, lights, drifting particles and animated animal. The edit adds the entry cloud, nearby bubbles, glow and field recordings. It checks the encoded opening against the saved Blender wave references, compares underwater frames to the Cycles plates and checks the audio stream against the Three.js orca film.
 
 ## Earlier beluga cut
 

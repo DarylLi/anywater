@@ -18,10 +18,9 @@ scene.add(whale)
 const finVS=`
  uniform vec4 spine[65];
  uniform float uShot;
- varying vec2 tc;
  varying vec3 wp,norm,localP;
  void main(){
-   tc=uv;localP=position;
+   localP=position;
    float u=clamp((position.x+3.64249)/7.16146,0.,1.);
    int k=min(int(u*64.),63);
    vec4 bone=mix(spine[k],spine[k+1],u*64.-float(k));
@@ -45,32 +44,15 @@ const finVS=`
    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
  }`
 const coatFS=volume+`
- uniform sampler2D coat;
- uniform float gloss;
- varying vec2 tc;
+ uniform int part;
  varying vec3 wp,norm,localP;
+ /* ORCA_SKIN */
  void main(){
    vec3 n=normalize(norm),v=normalize(cameraPosition-wp),sun=-uBeam;
    if(!gl_FrontFacing)n=-n;
    float dist=length(cameraPosition-wp);
-   vec3 albedo=texture2D(coat,tc).rgb;
-   // Taper the cheek and flank markings along the animal's own skin.
-   float x=localP.x,h=localP.y;
-   if(x<.10 && x>-2.45 && h<.35){
-    float b=smoothstep(-2.08,-1.62,x)*(1.-smoothstep(-1.59,-.39,x));
-    float edge=-.41-.153*(x+1.68)+.528*b-.16*exp(-pow(abs((x+1.77)*5.),2.));
-    float field=1.-smoothstep(edge-.017,edge+.017,h);
-    albedo=mix(albedo,mix(vec3(.076,.081,.088),vec3(.89,.92,.95),field),
-      smoothstep(-2.41,-2.08,x)*(1.-smoothstep(-.28,.095,x))*(1.-smoothstep(.23,.35,h)));
-   }
-   float saddle=exp(-pow(abs((x+.61+.52*(.65-h))/.35),2.)-pow(abs((h-.56)/.158),2.));
-   albedo+=vec3(.33,.34,.36)*saddle;
-   if(x>1.63 && h>.035){
-    float u=(x-2.28)/.465;
-    float v2=(h-.267+.081*u+.052*u*u)/.158;
-    float mark=1.-smoothstep(.94,1.08,u*u+v2*v2*(1.+.49*u));
-    albedo=mix(vec3(.072,.079,.087),vec3(.96,.98,1.),mark);
-   }
+   float polish,lid;
+   vec3 albedo=pigmentation(n,polish,lid);
    float blaze=smoothstep(.15,.84,albedo.g);
    vec2 hit=wp.xz+uBeam.xz*((-2.8-wp.y)/uBeam.y);
    vec2 q=hit/32.+.5;
@@ -79,16 +61,25 @@ const coatFS=volume+`
    vec2 p=hit*vec2(4.3,5.6)+vec2(.46,-.25)*uShot;
    p+=.65*sin(p.yx*1.23+uShot*.48)+.21*cos(p.yx*2.5-uShot*.51);
    float fold=sin(p.x+cos(p.y*1.62))+sin(p.y+.87*sin(p.x))+.42*cos(2.6*p.x-1.6*p.y+.5*uShot);
-   float net=exp(-abs(fold)*6.5);
+   float breakup=tissue(vec3(hit*1.72,uShot*.52));
+   float net=exp(-abs(fold+.41*breakup)*5.)*(.73+.96*breakup);
    float key=max(0.,dot(n,sun));
    float hemi=.5+.5*n.y;
    float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
    float wrap=max(0.,(dot(n,sun)+.24)/1.24);
-   float shine=pow(max(0.,dot(n,normalize(sun+v))),gloss);
-   float caustic=(.57+.31*soft+.22*flux+.59*net);
+   float shine=pow(max(0.,dot(n,normalize(sun+v))),19.+14.*polish);
+   float caustic=(.57+.31*soft+.22*flux+.45*net);
    vec3 diffuse=pow(albedo,vec3(2.16))*vec3(1.25,1.02,1.)*(.32+.32*hemi+.82*wrap*caustic);
-   vec3 sheen=vec3(.41,.78,1.)*(.002+.014*hemi+.109*key*key+.145*shine+.17*rim*hemi+.033*net*hemi*hemi)*caustic;
-   vec3 light=diffuse+sheen;
+   vec3 sheen=vec3(.41,.78,1.)*(.002+.021*hemi+.096*key*key+.138*shine+.135*rim*hemi+.026*net*hemi*hemi)*caustic*polish;
+   vec3 light=(diffuse+sheen)*(1.-lid);
+   if(part==2){
+     vec3 eyeN=normalize(norm);
+     float glint=pow(max(dot(eyeN,normalize(sun+v)),0.),42.);
+     light=vec3(.47,.8,1.)*(.003+.161*max(0.,eyeN.y)+2.9*glint);
+     blaze=0.;
+   }else if(part!=0){
+     light=vec3(.003);blaze=0.;
+   }
    // Preserve the dark silhouette against the bright surface while allowing
    // blue-green attenuation and in-scattering along the entire camera ray.
    vec3 ray=-v;
@@ -98,23 +89,21 @@ const coatFS=volume+`
    gl_FragColor=vec4(max(path,vec3(.0001)),1.);
    `+tone+`
  }`
-window.animalReady=Promise.all(doc.nodes.filter(n=>n.mesh!==undefined).map(async node=>{
+for(const node of doc.nodes.filter(n=>n.mesh!==undefined)){
  const prim=doc.meshes[node.mesh].primitives[0],a=prim.attributes
  const geometry=new T.BufferGeometry()
- for(const [n,idx] of [['position',a.POSITION],['normal',a.NORMAL],['uv',a.TEXCOORD_0]])geometry.setAttribute(n,attribute(idx))
+ for(const [n,idx] of [['position',a.POSITION],['normal',a.NORMAL]])geometry.setAttribute(n,attribute(idx))
  geometry.setIndex(attribute(prim.indices))
  if(node.translation)geometry.translate(...node.translation)
- const material=doc.materials[prim.material],map=material.pbrMetallicRoughness.baseColorTexture.index
- const image=doc.images[doc.textures[map].source]
- const bitmap=await createImageBitmap(new Blob([section(image.bufferView)],{type:image.mimeType}))
- const coat=new T.Texture(bitmap)
- coat.flipY=false;coat.needsUpdate=true
+ // Let the curved cornea just clear the eyelids on both sides.
+ if(prim.material===2)geometry.translate(0,0,.01*Math.sign(node.translation[2]))
  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
-  uniforms:{...optics,spine:{value:spine},coat:{value:coat},gloss:{value:prim.material===2?120:31}},
+  uniforms:{...optics,spine:{value:spine},part:{value:prim.material}},
   side:T.DoubleSide,vertexShader:finVS,fragmentShader:coatFS
  }))
  mesh.frustumCulled=false;whale.add(mesh)
-}))
+}
+window.animalReady=Promise.resolve()
 function swim(t){
  const phase=t*1.74+.19*Math.sin(t*1.03)
  const amplitude=.87-.35*ease(9.6,11.6,t)+.37*ease(12.1,14.1,t)

@@ -7,9 +7,10 @@ here=Path(__file__).resolve().parent
 base=here.parents[1]
 out=base/'out'
 orca='--orca' in sys.argv
-prefix='Orca-' if orca else ''
+prefix='Orca-Skin-' if orca else ''
 states=out/'beluga'
-src=out/('orca' if orca else 'beluga')
+sounddir=out/('orca' if orca else 'beluga')
+src=out/'orca-skin' if orca else sounddir
 sys.path.insert(0,str(base/'dive'))
 from near_air import NearAir,composite,smooth
 cv.setNumThreads(4)
@@ -134,8 +135,8 @@ def pair(f):
  if i>=370:clean=cv.convertScaleAbs(clean,alpha=1-fade((i-370)/14))
  return reel(f,clean),clean
 
-def encoder(name):
- return sp.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1920x1080','-framerate','24','-i','-','-i',str(src/(name+'.wav')),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-threads','9','-preset','fast','-crf','15','-c:a','aac','-b:a','256k','-movflags','+faststart',str(out/f'Any-Water-{prefix}{name}.mp4')],stdin=sp.PIPE)
+def encoder(name,output=None):
+ return sp.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pixel_format','bgr24','-s','1920x1080','-framerate','24','-i','-','-i',str(sounddir/(name+'.wav')),'-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-c:v','libx264','-threads','9','-preset','fast','-crf','15','-c:a','aac','-b:a','256k','-movflags','+faststart',str(output or out/f'Any-Water-{prefix}{name}.mp4')],stdin=sp.PIPE)
 
 if __name__=='__main__':
  if '--proof' in sys.argv:

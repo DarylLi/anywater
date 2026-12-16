@@ -6,12 +6,24 @@ here=Path(__file__).resolve().parent
 root=here.parents[1]
 out=root/'out'
 orca='--orca' in sys.argv
-prefix='Orca-' if orca else ''
-src=out/('orca' if orca else 'beluga')
+prefix='Orca-Skin-' if orca else ''
+sounddir=out/('orca' if orca else 'beluga')
+src=out/'orca-skin' if orca else sounddir
 sys.path.insert(0,str(root/'dive'))
 from surface_check import check_movie
 from scipy.io.wavfile import read
 check_movie(out/f'Any-Water-{prefix}Encounter.mp4',solo=True)
+
+def check_skin(frame):
+ # Broadside at 10.625 s. Inspect the encoded film independently of the render
+ # cache, so rerendering with a flat material cannot update its own baseline.
+ luma=cv.cvtColor(frame,cv.COLOR_BGR2GRAY).astype('f')
+ flank=luma[420:495,958:1246]
+ relief=cv.absdiff(flank,cv.GaussianBlur(flank,(0,0),2.))
+ saddle=luma[414:470,780:890]
+ eye=luma[415:431,1491:1515]
+ if np.percentile(relief,99)<3.5 or saddle.mean()<42 or eye.max()<55:
+  raise ValueError(f'Check orca flank, saddle and eye at frame 255: {np.percentile(relief,99):.2f}, {saddle.mean():.2f}, {eye.max()}')
 
 def check(name,n):
  path=out/f'Any-Water-{prefix}{name}.mp4'
@@ -19,7 +31,7 @@ def check(name,n):
  video,sound=streams
  assert (video['codec_name'],video['width'],video['height'],video['avg_frame_rate'],int(video['nb_frames']))==('h264',1920,1080,'24/1',n)
  assert sound['codec_name']=='aac' and sound['channels']==2
- rate,wave=read(src/f'{name}.wav')
+ rate,wave=read(sounddir/f'{name}.wav')
  decoded=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:a:0','-f','f32le','-']),'<f4').reshape(-1,2)
  assert len(wave)==n*rate//24 and len(wave)<=len(decoded)<len(wave)+1024
  score=np.corrcoef(wave.ravel(),decoded[:len(wave)].ravel())[0,1]
@@ -37,6 +49,7 @@ def check(name,n):
    if prev is not None:changes.append(cv.absdiff(s,prev).mean())
   prev=s
   local=i-(168 if name=='Release' else 0)
+  if orca and local==255:check_skin(p)
   if orca and local in (185,225,253,288,336):
    expected=cv.imread(str(src/'frames'/f'{local:04}.jpg'))
    # Check against the actual animated pose, allowing for grading and foreground air.
